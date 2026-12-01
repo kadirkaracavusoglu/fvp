@@ -32,12 +32,12 @@ export default function FitsistemMentorlukPage() {
 
   return (
     <div className="bg-white text-[#5b6472]">
-      <header className="mx-auto flex w-full max-w-6xl items-center justify-between gap-4 px-5 py-3">
-        <Image src="/fvp-logo.png" alt="Fitness ve Pazarlama" width={220} height={88} className="h-auto w-[88px]" priority />
+      <header className="mx-auto flex w-full max-w-6xl items-center justify-between gap-3 px-5 py-3 sm:py-4">
+        <Image src="/mentorluk/logo.png" alt="Fitness ve Pazarlama" width={821} height={280} sizes="(min-width: 640px) 124px, 104px" className="h-auto w-[104px] sm:w-[124px]" priority />
         <Link
           href="/fitsistem-mentorluk/basvuru"
           onClick={basvur}
-          className="rounded-full border !border-[#e6e8ea] px-5 py-3 text-sm font-medium text-[#0d204d] hover:!border-[#0d204d]"
+          className="shrink-0 whitespace-nowrap rounded-full border !border-[#e6e8ea] px-4 py-3 text-sm sm:px-5 font-medium text-[#0d204d] hover:!border-[#0d204d]"
         >
           {MENTORLUK.cta}
         </Link>
