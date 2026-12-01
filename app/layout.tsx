@@ -47,7 +47,7 @@ export const metadata: Metadata = {
     title: SITE.name,
     images: [SITE.ogImage],
   },
-  icons: { icon: SITE.logo.icon, apple: "/apple-touch-icon.png?v=5" },
+  icons: { icon: SITE.logo.icon, apple: "/apple-touch-icon.png?v=6" },
 };
 
 export default function RootLayout({
