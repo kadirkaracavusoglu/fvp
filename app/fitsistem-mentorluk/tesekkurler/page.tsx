@@ -5,6 +5,7 @@
 import { useEffect } from "react";
 import { captureAttribution, track, trackServer } from "@/lib/tracking";
 import { OnGorusmeEgitimi } from "@/components/lp/OnGorusmeEgitimi";
+import { BASLIK } from "@/components/lp/mentorluk/ui";
 
 // SOSYAL KANIT — gerçek içerik Kadir'den gelir (uydurma YASAK).
 // Doldurulunca aşağıdaki bölüm otomatik görünür; boşken hiç render olmaz.
@@ -18,14 +19,14 @@ export default function MentorlukTesekkurlerPage() {
   }, []);
 
   return (
-    <div className="glow-bg min-h-screen px-5 py-10 sm:py-16">
-      <div className="mx-auto max-w-3xl">
+    <div className="min-h-screen bg-white">
+      <div className="mx-auto max-w-3xl px-4 py-10 sm:py-16">
         {/* 1. ONAY */}
         <div className="text-center">
-          <span className="chip inline-block px-4 py-1 text-xs" data-active="true">
+          <span className="inline-block rounded-full border !border-[#e6e8ea] bg-[#f4f6f9] px-4 py-2 text-sm text-[#5b6472]">
             Randevunuz oluşturuldu
           </span>
-          <h1 className="mx-auto mt-5 max-w-2xl text-balance text-3xl font-bold leading-tight text-[#0d204d] sm:text-5xl">
+          <h1 className={`mx-auto mt-6 max-w-3xl text-[2rem] leading-[1.08] sm:text-5xl ${BASLIK}`}>
             Randevunuz hazır. Görüşmeden önce üç şey yeterli.
           </h1>
           <p className="mx-auto mt-4 max-w-2xl text-base text-gray-400 sm:text-lg">
@@ -35,7 +36,7 @@ export default function MentorlukTesekkurlerPage() {
         </div>
 
         {/* 2. ÜÇ HAZIRLIK — ilk adım: randevu maili (katılımı artırır) */}
-        <div className="mt-10 rounded-2xl border border-[#e6e8ea] bg-white p-6 shadow-sm sm:p-8">
+        <div className="mt-10 rounded-[1.75rem] border !border-[#e6e8ea] bg-[#f4f6f9] p-6 sm:p-9">
           <ul className="space-y-6 text-sm text-gray-500">
             <li className="flex gap-4">
               <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-[#0d204d] text-sm font-bold text-white">

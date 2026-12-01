@@ -11,6 +11,7 @@ import {
   track,
   trackServer,
 } from "@/lib/tracking";
+import { BASLIK } from "@/components/lp/mentorluk/ui";
 import { useBookingRedirect } from "@/lib/useBookingRedirect";
 
 const CALENDAR_UTM_FIELDS = [
@@ -45,10 +46,10 @@ export default function MentorlukRandevuPage() {
   }, []);
 
   return (
-    <div className="glow-bg min-h-screen px-5 py-10 sm:py-14">
-      <div className="mx-auto max-w-5xl">
+    <div className="min-h-screen bg-white">
+      <div className="mx-auto max-w-5xl px-4 py-10 sm:py-14">
         <div className="mb-6 text-center">
-          <h1 className="mx-auto mt-2 max-w-3xl text-balance text-3xl font-bold leading-tight text-[#0d204d] sm:text-5xl">
+          <h1 className={`mx-auto mt-2 max-w-3xl text-[2rem] leading-[1.08] sm:text-5xl ${BASLIK}`}>
             Başvurunuz tamamlandı. Şimdi size uygun görüşme saatini seçin.
           </h1>
           <p className="mx-auto mt-4 max-w-2xl text-base text-gray-400 sm:text-lg">
@@ -66,7 +67,7 @@ export default function MentorlukRandevuPage() {
           </p>
         </div>
 
-        <div className="overflow-hidden rounded-2xl border border-[#e6e8ea] bg-white shadow-xl">
+        <div className="overflow-hidden rounded-[1.75rem] border !border-[#e6e8ea] bg-white shadow-[0_30px_80px_-45px_rgba(13,32,77,0.4)]">
           <iframe
             id="SSw6HZHR3j9veTWH8xTp_fitsistem_mentorluk"
             src={calendarUrl}

@@ -22,6 +22,7 @@ import {
   trackServer,
   getAttribution,
 } from "@/lib/tracking";
+import { BASLIK, BUTON } from "@/components/lp/mentorluk/ui";
 
 // Soruların anahtarı ve seçenekleri ortak; yalnız "sen" diliyle yazılmış metinler
 // bu funnel için "siz" diline çevrilir (diğer funnel'lar etkilenmez).
@@ -33,7 +34,7 @@ const SIZ_METIN: Record<string, Partial<BasvuruSoru>> = {
 };
 
 const fieldClass =
-  "w-full rounded-lg border border-[#e6e8ea] bg-white px-4 py-3 text-[#0d204d] outline-none transition focus:border-[#0d204d]";
+  "w-full rounded-2xl border !border-[#cfd5dc] bg-white px-4 py-3.5 text-base text-[#0d204d] outline-none transition focus:!border-[#0d204d] focus:ring-1 focus:ring-[#0d204d]";
 
 export default function MentorlukBasvuruPage() {
   const router = useRouter();
@@ -181,7 +182,7 @@ export default function MentorlukBasvuruPage() {
   const pct = Math.round((sayac.sira / sayac.toplam) * 100);
 
   return (
-    <div className="glow-bg min-h-screen pb-40 sm:pb-0">
+    <div className="min-h-screen bg-white pb-40 sm:pb-0">
       {/* İlerleme */}
       <div className="fixed inset-x-0 top-0 z-10 h-1.5 bg-[#e6e8ea]">
         <div
@@ -190,30 +191,31 @@ export default function MentorlukBasvuruPage() {
         />
       </div>
 
-      <div className="mx-auto flex min-h-screen max-w-3xl flex-col justify-center px-5 py-16">
+      <div className="mx-auto max-w-2xl px-4 py-8 sm:py-12">
         {step === 0 && (
-          <div className="mb-5 text-center">
-            <h2 className="text-lg font-bold text-[#0d204d]">
+          <div className="mb-5 text-center sm:mb-8">
+            <h2 className={`text-[1.6rem] leading-[1.1] sm:text-5xl ${BASLIK}`}>
               Şimdi sizin işinize bakalım: hangi parçalar eksik?
             </h2>
-            <p className="mx-auto mt-1 max-w-xl text-sm text-gray-400">
+            <p className="mx-auto mt-4 max-w-xl text-[15px] leading-relaxed text-[#5b6472]">
               Aşağıdaki sorular işinizin bugün nerede olduğunu, nereye ulaşmak
             istediğinizi ve Fitsistem&apos;in size gerçekten yardımcı olup
             olamayacağını anlamamız için.
             </p>
-            <p className="mx-auto mt-2 max-w-xl text-sm text-gray-400">
+            <p className="mx-auto mt-2 max-w-xl text-[15px] leading-relaxed text-[#5b6472]">
               Nasıl ilerleyeceksiniz: önce birkaç kısa soruyu cevaplıyorsunuz, sonra
               iletişim bilgilerini bırakıyorsunuz, en son da size uygun görüşme
               saatini seçiyorsunuz. Hepsi yaklaşık 3 dakika sürüyor.
             </p>
           </div>
         )}
-        <div className="mb-4 flex items-center justify-between gap-3 text-xs font-medium text-gray-400">
+        <div className="rounded-[1.75rem] border !border-[#e6e8ea] bg-[#f4f6f9] p-5 sm:p-8">
+        <div className="mb-5 flex items-center justify-between gap-3 text-sm text-[#5b6472]">
           <div className="flex items-center gap-3">
             {step > 0 && (
               <button
                 onClick={() => setStep((s) => oncekiAdim(s, answers))}
-                className="hover:text-[#0d204d]"
+                className="-mx-2 -my-3 min-h-11 px-2 hover:text-[#0d204d]"
               >
                 ← Geri
               </button>
@@ -227,13 +229,14 @@ export default function MentorlukBasvuruPage() {
 
         {!isContact && soru ? (
           <div>
-            <h1 className="text-balance text-2xl font-bold leading-tight text-[#0d204d] sm:text-3xl">
+            <h1 className="text-balance text-[1.6rem] font-medium leading-tight tracking-[-0.03em] text-[#0d204d] sm:text-3xl">
               {soru.soru}
             </h1>
             {soru.aciklama && (
               <p className="mt-2 text-sm text-gray-400">{soru.aciklama}</p>
             )}
             {soru.tip === "metin" ? (
+              <div className="[&_button]:min-h-11">
               <AcikUcluSoru
                 name={soru.key}
                 label={soru.soru}
@@ -251,8 +254,9 @@ export default function MentorlukBasvuruPage() {
                 yerTutucu="Kendi cümlelerinizle yazın…"
                 ornekBaslik="Aklınıza gelmiyorsa bunlardan biriyle başlayın"
               />
+              </div>
             ) : (
-              <div className="mt-6 space-y-3">
+              <div className="mt-6 space-y-2.5">
                 {(soru.secenekler || []).map((opt) => {
                   const value = answers[soru.key];
                   const active =
@@ -268,10 +272,11 @@ export default function MentorlukBasvuruPage() {
                           ? toggle(soru, opt.deger)
                           : choose(soru, opt.deger)
                       }
-                      className={`card flex w-full items-start gap-3 px-5 py-4 text-left ${active ? "!border-[#0d204d] ring-2 ring-[#0d204d]" : ""}`}
+                      aria-pressed={active}
+                      className={`flex min-h-14 w-full items-start gap-3 rounded-2xl border bg-white px-4 py-4 text-left transition-colors ${active ? "!border-[#0d204d] ring-1 ring-[#0d204d]" : "!border-[#dde1e7] hover:!border-[#0d204d]"}`}
                     >
                       <span
-                        className={`mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full border text-xs ${active ? "border-[#0d204d] bg-[#0d204d] text-white" : "border-[#cfd5dc] text-transparent"}`}
+                        className={`mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full border text-xs ${active ? "!border-[#0d204d] bg-[#0d204d] text-white" : "!border-[#cfd5dc] text-transparent"}`}
                       >
                         ✓
                       </span>
@@ -294,7 +299,7 @@ export default function MentorlukBasvuruPage() {
                     <button
                       type="button"
                       onClick={() => next(soru)}
-                      className="btn-primary mt-2 w-full px-6 py-4 text-base sm:w-auto"
+                      className={`${BUTON} mt-2 w-full sm:w-auto`}
                     >
                       Devam et →
                     </button>
@@ -305,7 +310,7 @@ export default function MentorlukBasvuruPage() {
           </div>
         ) : (
           <form onSubmit={submit}>
-            <h1 className="text-2xl font-bold leading-tight text-[#0d204d] sm:text-3xl">
+            <h1 className="text-[1.6rem] font-medium leading-tight tracking-[-0.03em] text-[#0d204d] sm:text-3xl">
               İletişim bilgileriniz
             </h1>
             <p className="mt-2 text-sm text-gray-400">
@@ -381,14 +386,15 @@ export default function MentorlukBasvuruPage() {
                 value={instagram}
                 onChange={(e) => setInstagram(e.target.value)}
                 className={fieldClass}
-                autoComplete="url"
+                autoComplete="off"
+                autoCapitalize="none"
                 required
               />
               {err && <p className="text-sm text-red-600">{err}</p>}
               <button
                 type="submit"
                 disabled={sending}
-                className="btn-primary w-full px-6 py-4 text-base disabled:opacity-60"
+                className={`${BUTON} w-full disabled:opacity-60`}
               >
                 {sending
                   ? "Gönderiliyor…"
@@ -397,6 +403,7 @@ export default function MentorlukBasvuruPage() {
             </div>
           </form>
         )}
+        </div>
       </div>
     </div>
   );

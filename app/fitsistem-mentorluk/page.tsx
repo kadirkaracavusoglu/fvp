@@ -1,10 +1,14 @@
 "use client";
 
-// /fitsistem-mentorluk — ilk sayfa: başlık, alt başlık, video, CTA. Opt-in yok.
+// /fitsistem-mentorluk — ilk sayfa: başlık, video, CTA, sosyal kanıt. Opt-in yok.
 
 import { useEffect } from "react";
 import Link from "next/link";
-import { VslPlayer } from "@/components/lp/VslPlayer";
+import Image from "next/image";
+import { AnaVideo } from "@/components/lp/mentorluk/AnaVideo";
+import { RakamSeridi } from "@/components/lp/mentorluk/RakamSeridi";
+import { Kanitlar } from "@/components/lp/mentorluk/Kanitlar";
+import { BASLIK, BUTON } from "@/components/lp/mentorluk/ui";
 import { MENTORLUK } from "@/lib/funnel";
 import { captureAttribution, track, trackServer } from "@/lib/tracking";
 
@@ -16,49 +20,57 @@ export default function FitsistemMentorlukPage() {
     trackServer("vsl_optin_view");
   }, []);
 
+  function basvur() {
+    track("cta_click", { location: "fitsistem-mentorluk" });
+    trackServer("cta_click", { video: MENTORLUK.videoId });
+  }
+  const cta = (
+    <Link href="/fitsistem-mentorluk/basvuru" onClick={basvur} className={`${BUTON} w-full sm:w-auto`}>
+      {MENTORLUK.cta}
+    </Link>
+  );
+
   return (
-    <>
-      <section className="glow-bg">
-        <div className="mx-auto max-w-4xl px-5 pb-8 pt-16 text-center sm:pt-20">
-          <h1 className="mx-auto max-w-3xl text-balance text-3xl font-bold leading-tight tracking-tight sm:text-5xl">
-            {MENTORLUK.baslik}
-          </h1>
-          <p className="mx-auto mt-5 max-w-2xl text-lg text-gray-400">
-            {MENTORLUK.altBaslik}
-          </p>
-        </div>
-      </section>
+    <div className="bg-white text-[#5b6472]">
+      <header className="mx-auto flex w-full max-w-6xl items-center justify-between gap-4 px-5 py-3">
+        <Image src="/fvp-logo.png" alt="Fitness ve Pazarlama" width={220} height={88} className="h-auto w-[88px]" priority />
+        <Link
+          href="/fitsistem-mentorluk/basvuru"
+          onClick={basvur}
+          className="rounded-full border !border-[#e6e8ea] px-5 py-3 text-sm font-medium text-[#0d204d] hover:!border-[#0d204d]"
+        >
+          {MENTORLUK.cta}
+        </Link>
+      </header>
 
-      <section className="mx-auto max-w-4xl px-5 pb-16">
-        {MENTORLUK.videoId ? (
-          <VslPlayer videoId={MENTORLUK.videoId} autoplay location="fitsistem-mentorluk" />
-        ) : (
-          <div className="flex aspect-video w-full items-center justify-center rounded-2xl bg-[#0b1a3a] text-sm font-semibold text-white shadow-2xl">
-            Video buraya gelecek
-          </div>
-        )}
-        <div className="mt-8 text-center">
-          <Link
-            href="/fitsistem-mentorluk/basvuru"
-            className="btn-primary inline-block w-full px-8 py-4 text-base sm:w-auto"
-            onClick={() => {
-              track("cta_click", { location: "fitsistem-mentorluk" });
-              trackServer("cta_click", { video: MENTORLUK.videoId });
-            }}
-          >
-            {MENTORLUK.cta}
-          </Link>
-          <p className="mx-auto mt-3 max-w-xl text-sm text-gray-400">
-            Birkaç soruyu cevaplayın, ardından size uygun görüşme saatini seçin.
-          </p>
-        </div>
-      </section>
-
-      <section className="mx-auto max-w-3xl px-5 pb-14">
-        <p className="text-center text-xs text-gray-400">
-          Fitness ve Pazarlama · Kadir Karaçavuşoğlu
+      <section className="px-5 pt-10 text-center sm:pt-20">
+        <p className="inline-flex items-center gap-3 rounded-full border !border-[#e6e8ea] bg-[#f4f6f9] px-4 py-2 text-left text-[13px] sm:text-sm">
+          <span aria-hidden="true" className="h-1.5 w-1.5 shrink-0 rounded-full bg-[#1d3670]" />
+          Online koçluk işini kurmak veya büyütmek isteyen fitness koçları için
         </p>
+        <h1 className={`mx-auto mt-9 max-w-5xl text-[2.6rem] leading-[1.02] sm:text-[5rem] ${BASLIK}`}>
+          {MENTORLUK.baslik}
+        </h1>
+        <p className="mx-auto mt-7 max-w-2xl text-pretty text-[17px] leading-relaxed">
+          {MENTORLUK.altBaslik}
+        </p>
+        <div className="mt-9">{cta}</div>
+
+        <div className="mx-auto mt-14 max-w-[54rem] overflow-hidden rounded-2xl border !border-[#e6e8ea] shadow-[0_30px_110px_-30px_rgba(13,32,77,0.35)]">
+          <AnaVideo />
+        </div>
+        <p className="mx-auto mt-6 max-w-2xl text-sm leading-relaxed">{MENTORLUK.videoNotu}</p>
       </section>
-    </>
+
+      <RakamSeridi />
+
+      <div className="mt-10 px-5 text-center">{cta}</div>
+
+      <Kanitlar />
+
+      <footer className="px-5 py-8 text-center text-xs">
+        Fitness ve Pazarlama · Kadir Karaçavuşoğlu
+      </footer>
+    </div>
   );
 }

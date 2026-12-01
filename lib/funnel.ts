@@ -34,7 +34,11 @@ export const MENTORLUK = {
   videoId: "", // YouTube video kimliği (Kadir verecek)
   baslik: "[Başlık buraya gelecek]",
   altBaslik: "[Alt başlık buraya gelecek]",
-  cta: "Başvurumu Doldur →",
+  cta: "Şimdi Başvur",
+  videoYazisi: "[Video üstü yazı buraya gelecek]",
+  videoNotu: "[Video altı kısa açıklama buraya gelecek]",
+  kanitBaslik: "[Sosyal kanıt başlığı buraya gelecek]",
+  kanitAltBaslik: "[Sosyal kanıt alt başlığı buraya gelecek]",
 } as const;
 
 // VSL video — /fitsistem (kilitli poster) ve /fitsistem/izle (izleme) ortak videoId kullanır.
