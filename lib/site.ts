@@ -29,7 +29,7 @@ export const SITE = {
   logo: {
     default: "/fvp-logo.png",
     light: "/fvp-logo-beyaz.png",
-    icon: "/favicon.png?v=2",
+    icon: "/favicon.png?v=3",
   },
   ogImage: "/og-default.png",
   hero: {
