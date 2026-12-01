@@ -13,11 +13,12 @@ import { dropReviewTraffic } from "@/lib/traffic-quality";
 export type PanelRange = "today" | "yesterday" | "week" | "month" | "launch" | "custom";
 
 // Funnel'lar — panelde ayrı ayrı görüntülenir (event path / lead landing path ile filtre).
-export type FunnelKey = "fitsistem" | "vaka-analizi";
+export type FunnelKey = "fitsistem" | "vaka-analizi" | "fitsistem-mentorluk";
 export const PANEL_FUNNELS: { key: FunnelKey; label: string; prefixes: string[] }[] = [
   { key: "fitsistem", label: "Fitsistem", prefixes: ["/fitsistem", "/vsl"] },
   // A/B testi B varyantı (19 Eyl 2026): aynı video, yeni opt-in metni.
   { key: "vaka-analizi", label: "Hande Vaka Analizi", prefixes: ["/vaka-analizi"] },
+  { key: "fitsistem-mentorluk", label: "Fitsistem Mentorluk", prefixes: ["/fitsistem-mentorluk"] },
 ];
 
 type EventRow = {
@@ -645,8 +646,7 @@ async function bookingsForFunnel(
   funnelKey: FunnelKey,
 ): Promise<FunnelBooking[]> {
   if (!appts?.length) return [];
-  const wanted =
-    funnelKey === "vaka-analizi" ? "/vaka-analizi" : "/fitsistem";
+  const wanted = `/${funnelKey}`;
   const resolved = await Promise.all(
     appts.map(async (a) => {
       const { email, phone } = await getGhlContactIdentity(a.contactId);
@@ -655,6 +655,7 @@ async function bookingsForFunnel(
       const path =
         !p ? "/fitsistem"
         : p === "/vaka-analizi" || p.startsWith("/vaka-analizi/") ? "/vaka-analizi"
+        : p === "/fitsistem-mentorluk" || p.startsWith("/fitsistem-mentorluk/") ? "/fitsistem-mentorluk"
         : p === "/fitsistem" || p.startsWith("/fitsistem/") || p.startsWith("/vsl") ? "/fitsistem"
         : p; // kaldırılan funnel'lar hiçbir panele düşmez
       return { appt: { ...a, attribution: touch.attribution }, path };
@@ -1014,6 +1015,8 @@ export async function getVslPanelData(
             ? "/vaka-hande" // kaldırılan funnel: hiçbir panele düşmez, eski kayıt yanlışlıkla Fitsistem'e sayılmasın
             : a.funnel_override === "vaka-analizi"
             ? "/vaka-analizi"
+            : a.funnel_override === "fitsistem-mentorluk"
+            ? "/fitsistem-mentorluk"
             : "/fitsistem"
           : null;
       const lp =

@@ -19,7 +19,9 @@ function isValidEmail(email: string) {
 // de Fitsistem'den gelmiş gibi görünüyordu.)
 function kaynakEtiketi(attr: Record<string, string> | undefined, tip: "opt-in" | "başvuru") {
   const yol = String(attr?.first_landing_path || attr?.landing_path || "/fitsistem");
-  const funnel = yol.startsWith("/vaka-analizi")
+  const funnel = yol.startsWith("/fitsistem-mentorluk")
+    ? "/fitsistem-mentorluk"
+    : yol.startsWith("/vaka-analizi")
     ? "/vaka-analizi"
     : yol.startsWith("/vaka-hande")
       ? "/vaka-hande"

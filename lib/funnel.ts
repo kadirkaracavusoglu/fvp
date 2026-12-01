@@ -28,6 +28,15 @@ export const VAKA_HANDE = {
   contactKey: "fvp_vh_contact",
 } as const;
 
+// /fitsistem-mentorluk — opt-in kapısı YOK: video ilk sayfada açık, CTA başvuruya gider.
+// Başlık, alt başlık ve video buradan değişir. videoId boşken sayfada yer tutucu görünür.
+export const MENTORLUK = {
+  videoId: "", // YouTube video kimliği (Kadir verecek)
+  baslik: "[Başlık buraya gelecek]",
+  altBaslik: "[Alt başlık buraya gelecek]",
+  cta: "Başvurumu Doldur →",
+} as const;
+
 // VSL video — /fitsistem (kilitli poster) ve /fitsistem/izle (izleme) ortak videoId kullanır.
 // Başlık/alt metin sayfaya özel (optin ile izleme sayfası farklı konuşur).
 export const VSL_VIDEO = {

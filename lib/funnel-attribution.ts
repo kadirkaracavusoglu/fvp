@@ -26,6 +26,7 @@ function landingPath(row: LeadAttrRow): string | null {
     if (ov === "macfit") return "/fitsistem-macfit-vaka";
     if (ov === "vaka-hande") return VAKA_HANDE_PREFIX;
     if (ov === "vaka-analizi") return "/vaka-analizi";
+    if (ov === "fitsistem-mentorluk") return "/fitsistem-mentorluk";
     return "/fitsistem";
   }
   if (a.funnel === "fitsistem_macfit_vaka") return "/fitsistem-macfit-vaka";
@@ -78,6 +79,7 @@ export async function resolveFunnelPath(
       const path = landingPath(row);
       if (!path) continue;
       if (path === "/fitsistem-macfit-vaka" || path.startsWith("/fitsistem-macfit-vaka/")) return `/fitsistem-macfit-vaka${suffix}`;
+      if (path === "/fitsistem-mentorluk" || path.startsWith("/fitsistem-mentorluk/")) return `/fitsistem-mentorluk${suffix}`;
       // /vaka-analizi = Vaka-Hande A/B testinin B varyantı → kendi funnel'ı.
       if (path === "/vaka-analizi" || path.startsWith("/vaka-analizi/")) return `/vaka-analizi${suffix}`;
       if (path.startsWith(VAKA_HANDE_PREFIX)) return `${VAKA_HANDE_PREFIX}${suffix}`;

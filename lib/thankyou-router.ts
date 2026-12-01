@@ -12,6 +12,7 @@
 const ATTR_KEY = "fvp_attribution";
 
 const ROUTES: { prefix: string; target: string }[] = [
+  { prefix: "/fitsistem-mentorluk", target: "/fitsistem-mentorluk/tesekkurler" },
   { prefix: "/vaka-analizi", target: "/vaka-analizi/tesekkurler" },
 ];
 

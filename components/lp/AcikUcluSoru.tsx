@@ -19,6 +19,8 @@ export function AcikUcluSoru({
   minLength = 1,
   error,
   fieldClass,
+  yerTutucu = "Kendi cümlelerinizle yaz…",
+  ornekBaslik = "Aklına gelmiyorsa bunlardan biriyle başla",
 }: {
   name: string;
   label: string;
@@ -29,6 +31,8 @@ export function AcikUcluSoru({
   minLength?: number;
   error?: string;
   fieldClass: string;
+  yerTutucu?: string;
+  ornekBaslik?: string;
 }) {
   const ref = useRef<HTMLTextAreaElement>(null);
   const valid = value.trim().length >= minLength;
@@ -56,7 +60,7 @@ export function AcikUcluSoru({
         ref={ref}
         name={name}
         aria-label={label}
-        placeholder="Kendi cümlelerinizle yaz…"
+        placeholder={yerTutucu}
         value={value}
         rows={4}
         onChange={(e) => onChange(e.target.value)}
@@ -72,7 +76,7 @@ export function AcikUcluSoru({
       {ornekler.length > 0 && (
         <div className="mt-4">
           <p className="text-xs font-semibold uppercase tracking-wide text-gray-400">
-            Aklına gelmiyorsa bunlardan biriyle başla
+            {ornekBaslik}
           </p>
           <div className="mt-2 flex flex-wrap gap-2">
             {ornekler.map((o) => (

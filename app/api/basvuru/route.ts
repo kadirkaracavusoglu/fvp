@@ -47,7 +47,9 @@ function answerSummary(answers: BasvuruCevaplar) {
 // de Fitsistem'den gelmiş gibi görünüyordu.)
 function kaynakEtiketi(attr: Record<string, string> | undefined, tip: "opt-in" | "başvuru") {
   const yol = String(attr?.first_landing_path || attr?.landing_path || "/fitsistem");
-  const funnel = yol.startsWith("/vaka-analizi")
+  const funnel = yol.startsWith("/fitsistem-mentorluk")
+    ? "/fitsistem-mentorluk"
+    : yol.startsWith("/vaka-analizi")
     ? "/vaka-analizi"
     : yol.startsWith("/vaka-hande")
       ? "/vaka-hande"
@@ -142,7 +144,7 @@ export async function POST(req: Request) {
           formType: "vsl_basvuru",
           leadStage: "application_submitted",
           funnel: "fvp_vsl",
-          pageUrl: `${SITE.url}/fitsistem/basvuru`,
+          pageUrl: `${SITE.url}${String(attr?.page_url || "").includes("/fitsistem-mentorluk/") ? "/fitsistem-mentorluk" : "/fitsistem"}/basvuru`,
           applicationSummary: ozet,
           problem: ozet,
           leadScore: score.score,
