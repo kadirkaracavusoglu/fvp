@@ -61,6 +61,8 @@ export type BasvuruSoru = {
   ornekler?: string[];
   /** true dönerse bu soru gösterilmez (ör. önceki cevaba göre atlanır). */
   atla?: (cevaplar: Record<string, string | string[]>) => boolean;
+  /** Çoklu seçimde en fazla kaç seçenek işaretlenebilir. */
+  enFazla?: number;
 };
 
 // 19 Eyl 2026 — Kadir'in revize formu (9 ekran). Kaldırılan sorular (engel_detay,
@@ -165,31 +167,31 @@ export const BASVURU_SORULARI: BasvuruSoru[] = [
 ];
 
 /** Görünen bir sonraki adım (atlanan soruları geçer). Son değer = iletişim ekranı. */
-export function sonrakiAdim(step: number, cevaplar: BasvuruCevaplar): number {
+export function sonrakiAdim(step: number, cevaplar: BasvuruCevaplar, sorular = BASVURU_SORULARI): number {
   let i = step + 1;
-  while (i < BASVURU_SORULARI.length && BASVURU_SORULARI[i].atla?.(cevaplar)) i++;
-  return Math.min(i, BASVURU_SORULARI.length);
+  while (i < sorular.length && sorular[i].atla?.(cevaplar)) i++;
+  return Math.min(i, sorular.length);
 }
 
 /** Görünen bir önceki adım. */
-export function oncekiAdim(step: number, cevaplar: BasvuruCevaplar): number {
+export function oncekiAdim(step: number, cevaplar: BasvuruCevaplar, sorular = BASVURU_SORULARI): number {
   let i = step - 1;
-  while (i > 0 && BASVURU_SORULARI[i].atla?.(cevaplar)) i--;
+  while (i > 0 && sorular[i].atla?.(cevaplar)) i--;
   return Math.max(0, i);
 }
 
 /** İlerleme göstergesi: kaçıncı ekrandasın / toplam kaç ekran (atlananlar hariç). */
-export function adimSayaci(step: number, cevaplar: BasvuruCevaplar) {
-  const gorunur = BASVURU_SORULARI.map((q, i) => ({ q, i })).filter(({ q }) => !q.atla?.(cevaplar));
+export function adimSayaci(step: number, cevaplar: BasvuruCevaplar, sorular = BASVURU_SORULARI) {
+  const gorunur = sorular.map((q, i) => ({ q, i })).filter(({ q }) => !q.atla?.(cevaplar));
   const toplam = gorunur.length + 1; // + iletişim
-  const sira = step >= BASVURU_SORULARI.length ? toplam : gorunur.findIndex(({ i }) => i === step) + 1;
+  const sira = step >= sorular.length ? toplam : gorunur.findIndex(({ i }) => i === step) + 1;
   return { sira: Math.max(1, sira), toplam };
 }
 
 /** Gönderimden önce atlanan soruların (geri dönüp cevap değiştirildiyse kalan) cevaplarını at. */
-export function gorunurCevaplar(cevaplar: BasvuruCevaplar): BasvuruCevaplar {
+export function gorunurCevaplar(cevaplar: BasvuruCevaplar, sorular = BASVURU_SORULARI): BasvuruCevaplar {
   const out: BasvuruCevaplar = { ...cevaplar };
-  for (const q of BASVURU_SORULARI) if (q.atla?.(cevaplar)) delete out[q.key];
+  for (const q of sorular) if (q.atla?.(cevaplar)) delete out[q.key];
   return out;
 }
 
@@ -200,6 +202,100 @@ export const BASVURU_LABELS = BASVURU_SORULARI.reduce<Record<string, string>>((a
   acc[soru.key] = soru.soru;
   return acc;
 }, {});
+
+// /fitsistem-mentorluk'a ÖZEL başvuru formu (1 Ara 2026, Kadir onayı). Yazılı soru, ciro,
+// başlama zamanı ve Instagram YOK. Anahtarlar ortak formla aynı → GHL alanları değişmez.
+export const MENTORLUK_SORULARI: BasvuruSoru[] = [
+  {
+    key: "asama",
+    soru: "Online koçlukta şu an neredesiniz?",
+    tip: "secim",
+    secenekler: [
+      { deger: "Henüz başlamadım, online'a sıfırdan geçmek istiyorum" },
+      { deger: "Birkaç online öğrencim oldu ama düzenli bir akışım yok" },
+      { deger: "Neredeyse her ay yeni online öğrenci geliyor ama sayı çok değişiyor" },
+      { deger: "Düzenli online öğrenci alıyorum, işimi büyütmek istiyorum" },
+    ],
+  },
+  {
+    key: "is_modeli",
+    soru: "Şu anda koçluğu ağırlıklı olarak nasıl yürütüyorsunuz?",
+    tip: "secim",
+    // Henüz başlamamış kişiye sorulmaz.
+    atla: (c) => c.asama === "Henüz başlamadım, online'a sıfırdan geçmek istiyorum",
+    secenekler: [
+      { deger: "Yalnızca online çalışıyorum" },
+      { deger: "Hem salonda ders veriyorum hem online öğrenci alıyorum" },
+      { deger: "Neredeyse tamamen salonda birebir ders veriyorum" },
+    ],
+  },
+  {
+    key: "hedef_12_ay",
+    soru: "Önümüzdeki 90 günde işinizde neyin değişmesini istiyorsunuz?",
+    tip: "secim",
+    secenekler: [
+      { deger: "Salon saatlerine bağlı kalmadan kendi online koçluk işimi kurmak istiyorum" },
+      { deger: "Her ay düzenli olarak yeni online öğrenci almak istiyorum" },
+      { deger: "Salon derslerinin yanında online'dan düzenli gelir elde etmek istiyorum" },
+      { deger: "Online öğrenci sayımı artırıp işimi düzenli büyütmek istiyorum" },
+    ],
+  },
+  {
+    key: "darbogazlar",
+    soru: "Şu anda sizi en çok zorlayan ne?",
+    tip: "coklu",
+    aciklama: "En fazla 2 seçenek işaretleyin.",
+    enFazla: 2,
+    secenekler: [
+      { deger: "Nereden başlayacağımı ve ilk adımı bilmiyorum" },
+      { deger: "Ne paylaşacağımı ve diğer koçlardan nasıl ayrılacağımı bilmiyorum" },
+      { deger: "Profilime az kişi geliyor, bana mesaj atan olmuyor" },
+      { deger: "Fiyatı soruyorlar, söyleyince bir daha yazmıyorlar" },
+      { deger: "Bir ay öğrenci geliyor, diğer ay boş kalıyorum" },
+    ],
+  },
+  {
+    key: "neden_simdi",
+    soru: "Neden şimdi harekete geçmek istiyorsunuz?",
+    tip: "secim",
+    secenekler: [
+      { deger: "Aylardır erteliyorum, daha fazla vakit kaybetmek istemiyorum" },
+      { deger: "Gün boyu salonda ders vermek beni tüketiyor, bu tempoyla devam etmek istemiyorum" },
+      { deger: "Bilgime güveniyorum ama online'da başkaları büyürken yerimde sayıyorum" },
+      { deger: "Önümü göremiyorum, her ay öğrenci getiren bir düzen kurmak istiyorum" },
+    ],
+  },
+  {
+    key: "yatirim",
+    soru: "Fitsistem Mentorluk Programı’nın bedeli 30.000 TL’dir. Doğru çözüm olduğuna karar verirseniz bu yatırıma hazır mısınız?",
+    tip: "secim",
+    secenekler: [
+      { deger: "Evet, hazırım" },
+      { deger: "Evet, ama bütçemi ayarlamak için kısa bir süreye ihtiyacım var" },
+      { deger: "Önce görüşmede programın bana uygun olup olmadığını netleştirmek istiyorum" },
+    ],
+  },
+];
+
+export const MENTORLUK_LABELS = Object.fromEntries(MENTORLUK_SORULARI.map((s) => [s.key, s.soru]));
+
+/** Mentorluk formunun öncelik puanı (ciro ve başlama zamanı sorulmadığı için ayrı).
+ *  Aşama 0/2/3/4 + yatırım 5/3/1. Segment eşikleri ortak formla aynı (8 / 5 / 2). */
+export function scoreMentorluk(answers: BasvuruCevaplar) {
+  const sec = (key: string) =>
+    MENTORLUK_SORULARI.find((s) => s.key === key)?.secenekler?.findIndex((o) => o.deger === answers[key]) ?? -1;
+  const asama = sec("asama");
+  const yatirim = sec("yatirim");
+  const score = ([0, 2, 3, 4][asama] || 0) + ([5, 3, 1][yatirim] || 0);
+  const reasons: string[] = [];
+  if (asama >= 2) reasons.push("iş seviyesi uygun");
+  if (yatirim === 0) reasons.push("yatırıma hazır");
+  return { score, segment: segmentAdi(score), reasons };
+}
+
+function segmentAdi(score: number) {
+  return score >= 8 ? "Yüksek öncelik" : score >= 5 ? "Orta öncelik" : score >= 2 ? "Takipte tut" : "Düşük uyum";
+}
 
 export function scoreApplication(answers: BasvuruCevaplar) {
   let score = 0;

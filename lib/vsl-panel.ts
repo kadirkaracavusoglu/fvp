@@ -1,6 +1,6 @@
 import { unstable_cache } from "next/cache";
 import { supabaseAdmin } from "@/lib/supabase";
-import { BASVURU_SORULARI } from "@/lib/funnel";
+import { BASVURU_SORULARI, MENTORLUK_SORULARI } from "@/lib/funnel";
 import { getMetaSpend } from "@/lib/meta-insights";
 import {
   getGhlBookings,
@@ -842,11 +842,11 @@ function uniqueLeadRows(rows: LeadRow[], formType: string): LeadRow[] {
   return out;
 }
 
-function answerBreakdown(rows: LeadRow[]): AnswerBreakdown[] {
+function answerBreakdown(rows: LeadRow[], sorular = BASVURU_SORULARI): AnswerBreakdown[] {
   const keys = ["asama", "gelir", "darbogazlar", "yatirim", "karar_hizi"];
   return keys
     .map((key) => {
-      const question = BASVURU_SORULARI.find((s) => s.key === key);
+      const question = sorular.find((s) => s.key === key);
       const counts = new Map<string, number>();
       for (const row of rows) {
         const value = row.cevaplar?.[key];
@@ -1040,11 +1040,12 @@ export async function getVslPanelData(
     const cta = uniqueBy(events, "cta_click");
     const formStart = uniqueBy(events, "vsl_basvuru_start");
     const formS1 = uniqueBy(events, "vsl_basvuru_s1");
+    const formSorulari = funnelKey === "fitsistem-mentorluk" ? MENTORLUK_SORULARI : BASVURU_SORULARI;
     const formBottleneckStep =
-      BASVURU_SORULARI.findIndex((s) => s.key === "darbogazlar") + 1;
+      formSorulari.findIndex((s) => s.key === "darbogazlar") + 1;
     const formInvestmentStep =
-      BASVURU_SORULARI.findIndex((s) => s.key === "yatirim") + 1;
-    const contactStep = BASVURU_SORULARI.length + 1;
+      formSorulari.findIndex((s) => s.key === "yatirim") + 1;
+    const contactStep = formSorulari.length + 1;
     const formBottleneck =
       formBottleneckStep > 0
         ? uniqueBy(events, `vsl_basvuru_s${formBottleneckStep}`)
@@ -1497,7 +1498,7 @@ export async function getVslPanelData(
           b.optins - a.optins ||
           b.visits - a.visits,
       ),
-      questionBreakdown: answerBreakdown(applicationRows),
+      questionBreakdown: answerBreakdown(applicationRows, formSorulari),
       recentLeads,
       trackingHealth,
       filteredBotVisits,

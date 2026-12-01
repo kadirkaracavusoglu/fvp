@@ -6,9 +6,8 @@
 
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import { AcikUcluSoru } from "@/components/lp/AcikUcluSoru";
 import {
-  BASVURU_SORULARI,
+  MENTORLUK_SORULARI as SORULAR,
   adimSayaci,
   gorunurCevaplar,
   oncekiAdim,
@@ -24,15 +23,6 @@ import {
 } from "@/lib/tracking";
 import { BASLIK, BUTON } from "@/components/lp/mentorluk/ui";
 
-// Soruların anahtarı ve seçenekleri ortak; yalnız "sen" diliyle yazılmış metinler
-// bu funnel için "siz" diline çevrilir (diğer funnel'lar etkilenmez).
-const SIZ_METIN: Record<string, Partial<BasvuruSoru>> = {
-  gelir: { soru: "Son 3 ayda aylık ortalama cironuz hangi aralıkta?" },
-  hedef_12_ay: {
-    aciklama: "Mümkün olduğunca net yazın. Görüşmede hedefinizi buradan başlayarak değerlendireceğiz.",
-  },
-};
-
 const fieldClass =
   "w-full rounded-2xl border !border-[#cfd5dc] bg-white px-4 py-3.5 text-base text-[#0d204d] outline-none transition focus:!border-[#0d204d] focus:ring-1 focus:ring-[#0d204d]";
 
@@ -44,7 +34,6 @@ export default function MentorlukBasvuruPage() {
   const [lastName, setLastName] = useState("");
   const [email, setEmail] = useState("");
   const [phone, setPhone] = useState("");
-  const [instagram, setInstagram] = useState("");
   const [website, setWebsite] = useState(""); // honeypot
   const [sending, setSending] = useState(false);
   const [err, setErr] = useState("");
@@ -62,7 +51,7 @@ export default function MentorlukBasvuruPage() {
   useEffect(() => {
     const n = step + 1;
     const question =
-      step < BASVURU_SORULARI.length ? BASVURU_SORULARI[step]?.key : "iletisim";
+      step < SORULAR.length ? SORULAR[step]?.key : "iletisim";
     track(`vsl_basvuru_s${n}`, { location: "fitsistem-mentorluk", question });
     trackServer(`vsl_basvuru_s${n}`, { meta: { step: n, question } });
     if (question === "iletisim") {
@@ -75,10 +64,6 @@ export default function MentorlukBasvuruPage() {
   function answerValid(q: BasvuruSoru): boolean {
     const value = answers[q.key];
     if (q.tip === "coklu") return Array.isArray(value) && value.length > 0;
-    if (q.tip === "metin")
-      return (
-        typeof value === "string" && value.trim().length >= (q.minLength || 1)
-      );
     return typeof value === "string" && Boolean(value);
   }
 
@@ -99,36 +84,28 @@ export default function MentorlukBasvuruPage() {
     const nextAnswers = { ...answers, [q.key]: value };
     setAnswers(nextAnswers);
     recordAnswer(q);
-    setTimeout(() => setStep((s) => sonrakiAdim(s, nextAnswers)), 180);
+    setTimeout(() => setStep((s) => sonrakiAdim(s, nextAnswers, SORULAR)), 180);
   }
 
   function toggle(q: BasvuruSoru, value: string) {
     setErr("");
     setAnswers((a) => {
       const current = Array.isArray(a[q.key]) ? (a[q.key] as string[]) : [];
+      // Sınır doluyken yeni seçim en eskisinin yerini alır (kullanıcı takılıp kalmaz).
       const next = current.includes(value)
         ? current.filter((v) => v !== value)
-        : [...current, value];
+        : [...current, value].slice(-(q.enFazla || Infinity));
       return { ...a, [q.key]: next };
     });
   }
 
-  function updateText(q: BasvuruSoru, value: string) {
-    setErr("");
-    setAnswers((a) => ({ ...a, [q.key]: value }));
-  }
-
   function next(q: BasvuruSoru) {
     if (!answerValid(q)) {
-      setErr(
-        q.tip === "coklu"
-          ? "En az bir seçenek seçin."
-          : "Birkaç kelimeyle de olsa yazmanız yeterli.",
-      );
+      setErr("En az bir seçenek seçin.");
       return;
     }
     recordAnswer(q);
-    setStep((s) => sonrakiAdim(s, answers));
+    setStep((s) => sonrakiAdim(s, answers, SORULAR));
   }
 
   async function submit(e: React.FormEvent) {
@@ -140,7 +117,6 @@ export default function MentorlukBasvuruPage() {
       return setErr("Geçerli bir e-posta girin.");
     }
     if (phone.trim().length < 7) return setErr("Telefon numaranızı girin.");
-    if (!instagram.trim()) return setErr("Instagram kullanıcı adınızı girin.");
     setSending(true);
     try {
       captureAttribution();
@@ -153,8 +129,7 @@ export default function MentorlukBasvuruPage() {
           lastName,
           email,
           phone,
-          instagram,
-          cevaplar: gorunurCevaplar(answers),
+          cevaplar: gorunurCevaplar(answers, SORULAR),
           website,
           attribution,
           funnel: "fitsistem-mentorluk",
@@ -175,10 +150,9 @@ export default function MentorlukBasvuruPage() {
     }
   }
 
-  const isContact = step === BASVURU_SORULARI.length;
-  const ham = isContact ? undefined : BASVURU_SORULARI[step];
-  const soru = ham && { ...ham, ...SIZ_METIN[ham.key] };
-  const sayac = adimSayaci(step, answers);
+  const isContact = step === SORULAR.length;
+  const soru = isContact ? undefined : SORULAR[step];
+  const sayac = adimSayaci(step, answers, SORULAR);
   const pct = Math.round((sayac.sira / sayac.toplam) * 100);
 
   return (
@@ -214,7 +188,7 @@ export default function MentorlukBasvuruPage() {
           <div className="flex items-center gap-3">
             {step > 0 && (
               <button
-                onClick={() => setStep((s) => oncekiAdim(s, answers))}
+                onClick={() => setStep((s) => oncekiAdim(s, answers, SORULAR))}
                 className="-mx-2 -my-3 min-h-11 px-2 hover:text-[#0d204d]"
               >
                 ← Geri
@@ -235,27 +209,6 @@ export default function MentorlukBasvuruPage() {
             {soru.aciklama && (
               <p className="mt-2 text-sm text-gray-400">{soru.aciklama}</p>
             )}
-            {soru.tip === "metin" ? (
-              <div className="[&_button]:min-h-11">
-              <AcikUcluSoru
-                name={soru.key}
-                label={soru.soru}
-                value={
-                  typeof answers[soru.key] === "string"
-                    ? (answers[soru.key] as string)
-                    : ""
-                }
-                onChange={(v) => updateText(soru, v)}
-                onNext={() => next(soru)}
-                ornekler={soru.ornekler}
-                minLength={soru.minLength}
-                error={err}
-                fieldClass={fieldClass}
-                yerTutucu="Kendi cümlelerinizle yazın…"
-                ornekBaslik="Aklınıza gelmiyorsa bunlardan biriyle başlayın"
-              />
-              </div>
-            ) : (
               <div className="mt-6 space-y-2.5">
                 {(soru.secenekler || []).map((opt) => {
                   const value = answers[soru.key];
@@ -306,7 +259,6 @@ export default function MentorlukBasvuruPage() {
                   </>
                 )}
               </div>
-            )}
           </div>
         ) : (
           <form onSubmit={submit}>
@@ -376,18 +328,6 @@ export default function MentorlukBasvuruPage() {
                 onChange={(e) => setPhone(e.target.value)}
                 className={fieldClass}
                 autoComplete="tel"
-                required
-              />
-              <input
-                type="text"
-                name="instagram"
-                aria-label="Instagram kullanıcı adınız"
-                placeholder="Instagram kullanıcı adınız"
-                value={instagram}
-                onChange={(e) => setInstagram(e.target.value)}
-                className={fieldClass}
-                autoComplete="off"
-                autoCapitalize="none"
                 required
               />
               {err && <p className="text-sm text-red-600">{err}</p>}

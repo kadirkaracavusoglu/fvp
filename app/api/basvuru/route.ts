@@ -2,7 +2,7 @@ import { createWatchToken, WATCH_COOKIE, watchCookieOptions } from "@/lib/watch-
 import { NextResponse } from "next/server";
 import { supabaseAdmin } from "@/lib/supabase";
 import { rateLimit, clientIp, isBot } from "@/lib/spam";
-import { BASVURU_LABELS, FUNNEL, scoreApplication, type BasvuruCevaplar } from "@/lib/funnel";
+import { BASVURU_LABELS, FUNNEL, MENTORLUK_LABELS, scoreApplication, scoreMentorluk, type BasvuruCevaplar } from "@/lib/funnel";
 import { ghlAttributionPayload } from "@/lib/ghl";
 import { ensureOpportunity, postGhlWebhook, summarizeGhlDelivery, upsertGhlContact, type GhlStepResult } from "@/lib/ghl-contact";
 import { markLeadGhlDelivery } from "@/lib/lead-ghl-status";
@@ -31,10 +31,10 @@ function cleanAnswers(value: unknown): BasvuruCevaplar {
   return out;
 }
 
-function answerSummary(answers: BasvuruCevaplar) {
+function answerSummary(answers: BasvuruCevaplar, labels: Record<string, string>) {
   return Object.entries(answers)
     .map(([key, value]) => {
-      const label = BASVURU_LABELS[key] || key;
+      const label = labels[key] || key;
       const text = Array.isArray(value) ? value.join(", ") : value;
       return `${label}: ${text}`;
     })
@@ -59,7 +59,7 @@ function kaynakEtiketi(attr: Record<string, string> | undefined, tip: "opt-in" |
 
 export async function POST(req: Request) {
   try {
-    const { firstName, lastName, email, phone, instagram, businessName, websiteUrl, cevaplar, website, attribution } = await req.json();
+    const { firstName, lastName, email, phone, instagram, businessName, websiteUrl, cevaplar, website, attribution, funnel } = await req.json();
 
     if (isBot(website)) return NextResponse.json({ ok: true });
     if (!rateLimit(`basvuru:${clientIp(req)}`)) {
@@ -77,7 +77,8 @@ export async function POST(req: Request) {
     const web = cleanText(websiteUrl, 180);
     const mail = email.toLowerCase().trim();
     const answers = cleanAnswers(cevaplar);
-    const score = scoreApplication(answers);
+    const mentorluk = funnel === "fitsistem-mentorluk";
+    const score = mentorluk ? scoreMentorluk(answers) : scoreApplication(answers);
     const enrichedAnswers = {
       ...answers,
       instagram: ig,
@@ -103,7 +104,7 @@ export async function POST(req: Request) {
     }
 
     // GHL'e doğrudan upsert — tüm custom field'lar id ile dolar (workflow gerekmez).
-    const ozet = answerSummary(answers);
+    const ozet = answerSummary(answers, mentorluk ? MENTORLUK_LABELS : BASVURU_LABELS);
     // AWAIT — serverless yanıt dönünce GHL isteğini kesmesin
     const ghlRes = await upsertGhlContact({
       firstName: fn, lastName: ln, email: mail, phone: tel,
