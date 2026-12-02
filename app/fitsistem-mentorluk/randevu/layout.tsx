@@ -1,9 +1,10 @@
 import type { Metadata } from "next";
-import { mentorlukMeta } from "@/lib/mentorluk-meta";
+import { mentorlukMeta, PROGRAM_ADI } from "@/lib/mentorluk-meta";
 
 export const metadata: Metadata = mentorlukMeta({
-  title: "Görüşme saatinizi seçin",
+  title: `Görüşme Saati — ${PROGRAM_ADI}`,
   path: "/fitsistem-mentorluk/randevu",
+  absolute: true,
 });
 
 export default function Layout({ children }: { children: React.ReactNode }) {
