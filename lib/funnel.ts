@@ -35,7 +35,7 @@ export const MENTORLUK = {
   baslik:
     "Salona ve ders saatlerine bağlı kalmadan; bir fitness koçunun online işini 90 günde bu 4 adımlı yapıyla nasıl kurduk?",
   altBaslik:
-    "Bu kısa videoda; Hande Hoca ile 90 günlük sürecin daha ilk 1,5 ayında Fitsistem yapısını nasıl kurduğumuzu ve ilk lansmanda hiç reklam vermeden 60 başvuru ile 7 online danışanı nasıl kazandığımızı adım adım izleyeceksiniz.",
+    "Bu kısa videoda; Hande Hoca ile 90 günlük sürecin daha ilk 1,5 ayında Fitsistem yapısını nasıl kurduğumuzu ve ilk lansmanda hiç reklam vermeden 65 başvuru ile 7 online danışanı nasıl kazandığımızı adım adım izleyeceksiniz.",
   cta: "Şimdi Başvur",
   // Boş bırakılan metin sayfada hiç görünmez.
   videoYazisi: "",
