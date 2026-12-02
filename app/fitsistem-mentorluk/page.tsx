@@ -47,7 +47,7 @@ export default function FitsistemMentorlukPage() {
       <section className="px-5 pt-10 text-center sm:pt-16">
         <p className="inline-flex items-center gap-3 rounded-full border !border-[#e6e8ea] bg-[#f4f6f9] px-4 py-2 text-left text-[13px] sm:text-sm">
           <span aria-hidden="true" className="h-1.5 w-1.5 shrink-0 rounded-full bg-[#1d3670]" />
-          Online koçluk işini kurmak veya büyütmek isteyen fitness koçları için
+          Online koçluk işini sistemli yapıda büyütmek isteyen fitness koçları için
         </p>
         <h1 className={`mx-auto mt-9 max-w-5xl text-[1.85rem] leading-[1.08] sm:text-[3.4rem] ${BASLIK}`}>
           {MENTORLUK.baslik}
