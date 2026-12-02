@@ -148,7 +148,8 @@ export function summarizeGhlDelivery(
 }
 
 export async function upsertGhlContact(input: GhlUpsertInput): Promise<GhlStepResult> {
-  if (!LOCATION_KEY) return { ok: false, skipped: true };
+  // Anahtar yoksa sessizce "başarılı" görünmesin: lead kaydında hata olarak işaretlenir.
+  if (!LOCATION_KEY) return { ok: false, error: "GHL_LOCATION_KEY tanımlı değil" };
 
   const cf: CustomField[] = [];
   const push = (id: string, v: unknown) => {
