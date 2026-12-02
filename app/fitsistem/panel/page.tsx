@@ -1,3 +1,4 @@
+import { syncGhlPipelineThrottled } from "@/lib/ghl-pipeline-sync";
 import { cookies } from "next/headers";
 import {
   getVslPanelDataCached,
@@ -94,6 +95,8 @@ export default async function VslPanelPage({
       ? sp.range
       : "week";
   const funnel = isFunnel(sp.funnel) ? sp.funnel : "fitsistem-mentorluk";
+  // GHL fırsat aşamalarını (ulaşıldı / satış) panele taşı — en fazla 5 dk'da bir.
+  await syncGhlPipelineThrottled();
   const data = await getVslPanelDataCached(
     range,
     funnel,

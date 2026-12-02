@@ -1,0 +1,196 @@
+// GHL "Sales Pipeline - Coach" → panel senkronu (3 Ara 2026).
+//
+// Neden: panelin Ulaşılma / Satış / Ciro / ROAS kartları `vsl_reached` ve `vsl_sale`
+// olaylarından besleniyor. Bunlar eskiden GHL workflow + webhook ile gelecekti ama
+// workflow API ile kurulamıyor. Bunun yerine fırsatları API'den okuyup eksik olayları
+// biz yazıyoruz. Kadir'in tek işi kişiyi GHL'de doğru aşamaya taşımak.
+//
+// Tekil: her fırsat için her olay en fazla bir kez yazılır (meta.opportunityId).
+// ⚠️ Anahtar server-side (GHL_LOCATION_KEY). Bu dosya ASLA client'a import edilmez.
+
+import { supabaseAdmin } from "@/lib/supabase";
+import { resolveFunnelPath, resolveLeadAttribution } from "@/lib/funnel-attribution";
+
+const GHL_BASE = "https://services.leadconnectorhq.com";
+const LOCATION_ID = process.env.GHL_LOCATION_ID || "ui4C7FNVHfgWeZk9DQpB";
+const LOCATION_KEY = process.env.GHL_LOCATION_KEY || "";
+const COACH_PIPELINE_ID = "U97w7H09T0DqU58ZyKT7";
+
+// Görüşmeye kadar gelmiş kişiler "ulaşıldı" sayılır (Claude önerisi, 3 Ara).
+const ULASILDI_ASAMALARI = new Set(["Randevu Aldı", "Ödeme Aşaması", "Düşünüyor", "Kaybedildi", "Kazanıldı"]);
+const SATIS_ASAMASI = "Kazanıldı";
+
+type Opp = {
+  id: string;
+  contactId?: string;
+  pipelineId?: string;
+  pipelineStageId?: string;
+  status?: string;
+  monetaryValue?: number;
+  lastStageChangeAt?: string;
+  updatedAt?: string;
+  contact?: { email?: string; phone?: string };
+};
+
+export type SyncResult = { ok: boolean; skipped?: boolean; opportunities?: number; written?: number; error?: string };
+
+function headers() {
+  return { Authorization: `Bearer ${LOCATION_KEY}`, Version: "2021-07-28", Accept: "application/json" };
+}
+
+async function stageNames(): Promise<Map<string, string>> {
+  const res = await fetch(`${GHL_BASE}/opportunities/pipelines?locationId=${LOCATION_ID}`, {
+    headers: headers(),
+    cache: "no-store",
+  });
+  if (!res.ok) throw new Error(`pipelines ${res.status}`);
+  const data = (await res.json()) as { pipelines?: { id: string; stages: { id: string; name: string }[] }[] };
+  const p = data.pipelines?.find((x) => x.id === COACH_PIPELINE_ID);
+  return new Map((p?.stages || []).map((s) => [s.id, s.name.trim()]));
+}
+
+async function coachOpportunities(): Promise<Opp[]> {
+  const out: Opp[] = [];
+  let after = "";
+  for (let i = 0; i < 20; i++) {
+    const url =
+      `${GHL_BASE}/opportunities/search?location_id=${LOCATION_ID}` +
+      `&pipeline_id=${COACH_PIPELINE_ID}&status=all&limit=100${after}`;
+    const res = await fetch(url, { headers: headers(), cache: "no-store" });
+    if (!res.ok) throw new Error(`opportunities ${res.status}`);
+    const data = (await res.json()) as {
+      opportunities?: Opp[];
+      meta?: { startAfter?: number; startAfterId?: string; total?: number };
+    };
+    const page = data.opportunities || [];
+    out.push(...page.filter((o) => o.pipelineId === COACH_PIPELINE_ID));
+    if (page.length < 100 || !data.meta?.startAfterId) break;
+    after = `&startAfter=${data.meta.startAfter}&startAfterId=${data.meta.startAfterId}`;
+  }
+  return out;
+}
+
+type Yazilmis = { rowId: string; revenue: number; meta: Record<string, unknown> };
+
+async function yazilmisOlaylar(): Promise<Map<string, Yazilmis>> {
+  const map = new Map<string, Yazilmis>();
+  if (!supabaseAdmin) return map;
+  const { data } = await supabaseAdmin
+    .from("events")
+    .select("id, name, meta")
+    .in("name", ["vsl_reached", "vsl_sale", "vsl_closed_won"])
+    .limit(5000);
+  for (const row of (data || []) as { id: string; name: string; meta?: Record<string, unknown> }[]) {
+    const id = row.meta?.opportunityId;
+    if (typeof id === "string" && id) {
+      map.set(`${row.name === "vsl_closed_won" ? "vsl_sale" : row.name}:${id}`, {
+        rowId: row.id,
+        revenue: Number(row.meta?.revenue) || 0,
+        meta: row.meta || {},
+      });
+    }
+  }
+  return map;
+}
+
+export async function syncGhlPipeline(): Promise<SyncResult> {
+  if (!LOCATION_KEY || !supabaseAdmin) return { ok: false, skipped: true };
+  try {
+    const [names, opps, done] = await Promise.all([stageNames(), coachOpportunities(), yazilmisOlaylar()]);
+    let written = 0;
+    for (const o of opps) {
+      const stage = names.get(o.pipelineStageId || "") || "";
+      const won = stage === SATIS_ASAMASI || o.status === "won";
+      const events: string[] = [];
+      if (won || ULASILDI_ASAMALARI.has(stage)) events.push("vsl_reached");
+      if (won) events.push("vsl_sale");
+      const yeni = events.filter((e) => !done.has(`${e}:${o.id}`));
+
+      // Satış önceden yazıldı ama tutar sonradan girildi/değişti → ciroyu güncelle.
+      const eskiSatis = done.get(`vsl_sale:${o.id}`);
+      const guncelTutar = typeof o.monetaryValue === "number" && o.monetaryValue > 0 ? o.monetaryValue : 0;
+      if (won && eskiSatis && guncelTutar && eskiSatis.revenue !== guncelTutar) {
+        await supabaseAdmin.from("events").update({ meta: { ...eskiSatis.meta, revenue: guncelTutar } }).eq("id", eskiSatis.rowId);
+        await supabaseAdmin
+          .from("sales")
+          .update({ value: guncelTutar, updated_at: new Date().toISOString() })
+          .eq("ghl_opportunity_id", o.id);
+        written += 1;
+      }
+      if (!yeni.length) continue;
+
+      const email = (o.contact?.email || "").toLowerCase().trim();
+      const phone = (o.contact?.phone || "").trim();
+      const revenue = typeof o.monetaryValue === "number" && o.monetaryValue > 0 ? o.monetaryValue : 0;
+      const at = o.lastStageChangeAt || o.updatedAt || new Date().toISOString();
+      const attribution = await resolveLeadAttribution(email, phone);
+
+      for (const event of yeni) {
+        const path = await resolveFunnelPath(email, phone, event === "vsl_reached" ? "/ulasildi" : "/satis");
+        const { error } = await supabaseAdmin.from("events").insert({
+          name: event,
+          path,
+          session_id: null,
+          video: null,
+          attribution,
+          created_at: at,
+          meta: {
+            contactId: o.contactId || null,
+            opportunityId: o.id,
+            email,
+            phone,
+            revenue,
+            stage,
+            source: "GHL pipeline senkronu",
+          },
+          ua: "ghl-pipeline-sync",
+        });
+        if (error) {
+          console.error("pipeline sync event:", error.message);
+          continue;
+        }
+        written += 1;
+        if (event === "vsl_sale") {
+          const funnel = path.startsWith("/fitsistem-mentorluk")
+            ? "fitsistem-mentorluk"
+            : path.startsWith("/vaka-analizi")
+            ? "vaka-analizi"
+            : path.startsWith("/vaka-hande")
+            ? "vaka-hande"
+            : "fitsistem";
+          const { error: e2 } = await supabaseAdmin.from("sales").upsert(
+            {
+              event,
+              ghl_opportunity_id: o.id,
+              ghl_contact_id: o.contactId || null,
+              email: email || null,
+              phone: phone || null,
+              value: revenue,
+              currency: "TRY",
+              funnel,
+              path,
+              attribution,
+              won_at: at,
+              updated_at: new Date().toISOString(),
+            },
+            { onConflict: "ghl_opportunity_id" },
+          );
+          if (e2) console.error("pipeline sync sales:", e2.message);
+        }
+      }
+    }
+    return { ok: true, opportunities: opps.length, written };
+  } catch (e) {
+    const error = e instanceof Error ? e.message : String(e);
+    console.error("pipeline sync:", error);
+    return { ok: false, error };
+  }
+}
+
+// Panel her açıldığında çalışır ama en fazla 5 dakikada bir (aynı sunucu örneğinde).
+let sonCalisma = 0;
+export async function syncGhlPipelineThrottled(): Promise<void> {
+  if (Date.now() - sonCalisma < 5 * 60 * 1000) return;
+  sonCalisma = Date.now();
+  await Promise.race([syncGhlPipeline(), new Promise((r) => setTimeout(r, 8000))]);
+}
