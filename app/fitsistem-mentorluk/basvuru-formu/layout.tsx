@@ -3,7 +3,7 @@ import { mentorlukMeta, PROGRAM_ADI } from "@/lib/mentorluk-meta";
 
 export const metadata: Metadata = mentorlukMeta({
   title: `Başvuru — ${PROGRAM_ADI}`,
-  path: "/fitsistem-mentorluk/basvuru",
+  path: "/fitsistem-mentorluk/basvuru-formu",
   absolute: true,
 });
 

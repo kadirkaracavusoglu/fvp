@@ -3,7 +3,7 @@ import { mentorlukMeta, PROGRAM_ADI } from "@/lib/mentorluk-meta";
 
 export const metadata: Metadata = mentorlukMeta({
   title: `Görüşme Saati — ${PROGRAM_ADI}`,
-  path: "/fitsistem-mentorluk/randevu",
+  path: "/fitsistem-mentorluk/gorusme-saati",
   absolute: true,
 });
 

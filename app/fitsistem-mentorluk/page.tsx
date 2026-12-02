@@ -38,7 +38,7 @@ export default function FitsistemMentorlukPage() {
     trackServer("cta_click", { video: MENTORLUK.videoId });
   }
   const cta = (
-    <Link href="/fitsistem-mentorluk/basvuru" onClick={basvur} className={`${BUTON} w-full sm:w-auto`}>
+    <Link href="/fitsistem-mentorluk/basvuru-formu" onClick={basvur} className={`${BUTON} w-full sm:w-auto`}>
       {MENTORLUK.cta}
     </Link>
   );

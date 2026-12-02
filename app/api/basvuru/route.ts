@@ -133,7 +133,7 @@ export async function POST(req: Request) {
           formType: "vsl_basvuru",
           leadStage: "application_submitted",
           funnel: "fvp_vsl",
-          pageUrl: `${SITE.url}${String(attr?.page_url || "").includes("/fitsistem-mentorluk/") ? "/fitsistem-mentorluk" : "/fitsistem"}/basvuru`,
+          pageUrl: `${SITE.url}${String(attr?.page_url || "").includes("/fitsistem-mentorluk/") ? "/fitsistem-mentorluk/basvuru-formu" : "/fitsistem/basvuru"}`,
           applicationSummary: ozet,
           problem: ozet,
           leadScore: score.score,

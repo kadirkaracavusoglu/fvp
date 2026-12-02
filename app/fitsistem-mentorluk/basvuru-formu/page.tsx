@@ -2,7 +2,7 @@
 
 // VSL detaylı başvuru — Typeform tarzı: tek ekran tek soru. Sorular lib/funnel.ts'te.
 // Opt-in kapısı olmadığı için ad, soyad ve e-posta da son ekranda alınır.
-// Sonunda → /api/basvuru → /fitsistem-mentorluk/randevu.
+// Sonunda → /api/basvuru → /fitsistem-mentorluk/gorusme-saati.
 
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
@@ -142,7 +142,7 @@ export default function MentorlukBasvuruPage() {
       }
       track("vsl_basvuru_submit", { location: "fitsistem-mentorluk" });
       trackServer("vsl_basvuru_submit");
-      router.push("/fitsistem-mentorluk/randevu");
+      router.push("/fitsistem-mentorluk/gorusme-saati");
     } catch {
       setErr("Bağlantı sorunu, tekrar deneyin.");
       setSending(false);

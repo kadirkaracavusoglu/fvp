@@ -65,6 +65,9 @@ const nextConfig: NextConfig = {
       { source: "/vsl/tesekkurler", destination: "/fitsistem/tesekkurler", permanent: false },
       { source: "/vsl/panel", destination: "/fitsistem/panel", permanent: false },
       { source: "/vsl", destination: "/fitsistem/izle", permanent: false },
+      // Mentorluk alt sayfa adresleri değişti (2 Ara 2026); eski bağlantılar yeni adrese gider (sorgu parametreleri korunur).
+      { source: "/fitsistem-mentorluk/basvuru", destination: "/fitsistem-mentorluk/basvuru-formu", permanent: false },
+      { source: "/fitsistem-mentorluk/randevu", destination: "/fitsistem-mentorluk/gorusme-saati", permanent: false },
       // Vaka-Hande (A) kaldırıldı; GHL e-postalarındaki eski bağlantılar B varyantına düşer.
       { source: "/vaka-hande", destination: "/vaka-analizi", permanent: false },
       { source: "/vaka-hande/:path*", destination: "/vaka-analizi/:path*", permanent: false },
