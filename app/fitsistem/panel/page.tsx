@@ -2,7 +2,7 @@ import { cookies } from "next/headers";
 import {
   getVslPanelDataCached,
   PANEL_RANGES,
-  PANEL_FUNNELS,
+  GORUNEN_FUNNELS,
   type PanelRange,
   type FunnelKey,
 } from "@/lib/vsl-panel";
@@ -32,7 +32,7 @@ function isRange(value?: string): value is PanelRange {
 }
 
 function isFunnel(value?: string): value is FunnelKey {
-  return PANEL_FUNNELS.some((f) => f.key === value);
+  return GORUNEN_FUNNELS.some((f) => f.key === value);
 }
 
 export default async function VslPanelPage({
@@ -93,7 +93,7 @@ export default async function VslPanelPage({
     : isRange(sp.range)
       ? sp.range
       : "week";
-  const funnel = isFunnel(sp.funnel) ? sp.funnel : "fitsistem";
+  const funnel = isFunnel(sp.funnel) ? sp.funnel : "fitsistem-mentorluk";
   const data = await getVslPanelDataCached(
     range,
     funnel,

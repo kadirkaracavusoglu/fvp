@@ -20,6 +20,9 @@ export const PANEL_FUNNELS: { key: FunnelKey; label: string; prefixes: string[] 
   { key: "vaka-analizi", label: "Hande Vaka Analizi", prefixes: ["/vaka-analizi"] },
   { key: "fitsistem-mentorluk", label: "Fitsistem Mentorluk", prefixes: ["/fitsistem-mentorluk"] },
 ];
+// Panelde gösterilen funnel'lar (3 Ara 2026, Kadir: yalnız mentorluk kalsın).
+// Diğerleri burada sınıflandırma için duruyor; verileri silinmedi.
+export const GORUNEN_FUNNELS = PANEL_FUNNELS.filter((f) => f.key === "fitsistem-mentorluk");
 
 type EventRow = {
   name: string;

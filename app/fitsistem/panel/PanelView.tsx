@@ -161,22 +161,6 @@ export function PanelView({
             </p>
           </div>
           <div className="flex flex-wrap items-center gap-2">
-            {/* Funnel seçici — iki VSL funnel'ı ayrı ayrı */}
-            <div className="mr-1 flex items-center gap-1 rounded-full border border-[#e6e8ea] bg-white p-1">
-              {PANEL_FUNNELS.map((f) => (
-                <a
-                  key={f.key}
-                  href={`/fitsistem/panel?range=${active}&funnel=${f.key}${active === "custom" ? `&from=${customFrom}&to=${customTo}` : ""}`}
-                  className={`rounded-full px-3 py-1.5 text-xs font-semibold ${
-                    funnel === f.key
-                      ? "bg-[#0d204d] text-white"
-                      : "text-gray-400 hover:text-[#0d204d]"
-                  }`}
-                >
-                  {f.label}
-                </a>
-              ))}
-            </div>
             {PANEL_RANGES.map((r) => (
               <a
                 key={r.key}
