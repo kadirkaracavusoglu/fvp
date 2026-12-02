@@ -33,7 +33,7 @@ export const VAKA_HANDE = {
 export const MENTORLUK = {
   videoId: "L_2y4a_k5hY", // Hande Hoca vaka videosu (vaka-analizi ile aynı)
   baslik:
-    "Salona ve ders saatlerine bağlı kalmadan; bir fitness koçunun online işini 90 günde bu 4 adımlı yapıyla nasıl kurduk?",
+    "Salona ve ders saatlerine bağlı kalmadan; bir fitness koçunun online koçluk işini 90 günde bu 4 adımlı yapıyla nasıl kurduk?",
   altBaslik:
     "Bu kısa videoda; Hande Hoca ile 90 günlük sürecin daha ilk 1,5 ayında Fitsistem yapısını nasıl kurduğumuzu ve ilk lansmanda hiç reklam vermeden 65 başvuru ile 7 online danışanı nasıl kazandığımızı adım adım izleyeceksiniz.",
   cta: "Şimdi Başvur",
