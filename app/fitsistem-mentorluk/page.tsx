@@ -1,11 +1,10 @@
 "use client";
 
-// /fitsistem-mentorluk — ilk sayfa: başlık, video, CTA, sosyal kanıt. Opt-in yok.
+// /fitsistem-mentorluk — ilk sayfa: başlık, video, CTA, başvuru süreci. Opt-in yok.
 
 import { useEffect } from "react";
 import Link from "next/link";
 import { AnaVideo } from "@/components/lp/mentorluk/AnaVideo";
-import { Kanitlar } from "@/components/lp/mentorluk/Kanitlar";
 import { BASLIK, BUTON } from "@/components/lp/mentorluk/ui";
 import { MENTORLUK } from "@/lib/funnel";
 import { captureAttribution, track, trackServer } from "@/lib/tracking";
@@ -67,10 +66,8 @@ export default function FitsistemMentorlukPage() {
 
       <div className="mt-10 px-5 text-center">{cta}</div>
 
-      <Kanitlar />
-
       {/* Başvuru süreci — gerçek bir sıra olduğu için numaralı */}
-      <section aria-labelledby="surec" className="mx-auto w-full max-w-[54rem] px-5 pb-16 sm:pb-24">
+      <section aria-labelledby="surec" className="mx-auto w-full max-w-[54rem] px-5 pt-20 pb-16 sm:pt-28 sm:pb-24">
         <div className="mx-auto max-w-2xl text-center">
           <h2 id="surec" className={`text-4xl leading-[1.05] sm:text-5xl ${BASLIK}`}>
             Başvuru süreci nasıl işliyor?
