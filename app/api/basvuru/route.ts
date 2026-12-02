@@ -7,6 +7,7 @@ import { ghlAttributionPayload } from "@/lib/ghl";
 import { ensureOpportunity, postGhlWebhook, summarizeGhlDelivery, upsertGhlContact, type GhlStepResult } from "@/lib/ghl-contact";
 import { markLeadGhlDelivery } from "@/lib/lead-ghl-status";
 import { SITE } from "@/lib/site";
+import { dogrulaCevaplar, formTipi, soruListesi } from "@/lib/basvuru-dogrula";
 
 function isValidEmail(email: string) {
   return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email);
@@ -16,27 +17,13 @@ function cleanText(value: unknown, limit = 600) {
   return typeof value === "string" ? value.trim().slice(0, limit) : "";
 }
 
-function cleanAnswers(value: unknown): BasvuruCevaplar {
-  if (!value || typeof value !== "object" || Array.isArray(value)) return {};
-  const out: BasvuruCevaplar = {};
-  for (const [key, raw] of Object.entries(value as Record<string, unknown>)) {
-    if (Array.isArray(raw)) {
-      const arr = raw.map((v) => cleanText(v, 160)).filter(Boolean).slice(0, 8);
-      if (arr.length) out[key] = arr;
-    } else {
-      const text = cleanText(raw, 700);
-      if (text) out[key] = text;
-    }
-  }
-  return out;
-}
-
 function answerSummary(answers: BasvuruCevaplar, labels: Record<string, string>) {
+  // Yalnız tanımlı sorular; değerler tek satıra indirilir (GHL kartına satır enjekte edilemez).
   return Object.entries(answers)
+    .filter(([key]) => key in labels)
     .map(([key, value]) => {
-      const label = labels[key] || key;
       const text = Array.isArray(value) ? value.join(", ") : value;
-      return `${label}: ${text}`;
+      return `${labels[key]}: ${String(text).replace(/[\r\n\u2028\u2029]+/g, " ")}`;
     })
     .join("\n");
 }
@@ -76,8 +63,9 @@ export async function POST(req: Request) {
     const business = cleanText(businessName, 120);
     const web = cleanText(websiteUrl, 180);
     const mail = email.toLowerCase().trim();
-    const answers = cleanAnswers(cevaplar);
-    const mentorluk = funnel === "fitsistem-mentorluk";
+    const tip = formTipi(funnel);
+    const answers = dogrulaCevaplar(cevaplar, soruListesi(tip));
+    const mentorluk = tip === "mentorluk";
     const score = mentorluk ? scoreMentorluk(answers) : scoreApplication(answers);
     const enrichedAnswers = {
       ...answers,
