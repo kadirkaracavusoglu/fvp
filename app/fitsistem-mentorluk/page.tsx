@@ -5,7 +5,6 @@
 import { useEffect } from "react";
 import Link from "next/link";
 import { AnaVideo } from "@/components/lp/mentorluk/AnaVideo";
-import { RakamSeridi } from "@/components/lp/mentorluk/RakamSeridi";
 import { Kanitlar } from "@/components/lp/mentorluk/Kanitlar";
 import { BASLIK, BUTON } from "@/components/lp/mentorluk/ui";
 import { MENTORLUK } from "@/lib/funnel";
@@ -51,8 +50,6 @@ export default function FitsistemMentorlukPage() {
           <p className="mx-auto mt-6 max-w-2xl text-sm leading-relaxed">{MENTORLUK.videoNotu}</p>
         )}
       </section>
-
-      <RakamSeridi />
 
       <div className="mt-10 px-5 text-center">{cta}</div>
 

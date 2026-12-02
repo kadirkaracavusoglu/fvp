@@ -160,10 +160,3 @@ body {
 .skip-link:focus {
   top: 12px;
 }
-
-/* /fitsistem-mentorluk rakam şeridi */
-@keyframes serit {
-  to {
-    transform: translateX(-50%);
-  }
-}
