@@ -31,14 +31,17 @@ export const VAKA_HANDE = {
 // /fitsistem-mentorluk — opt-in kapısı YOK: video ilk sayfada açık, CTA başvuruya gider.
 // Başlık, alt başlık ve video buradan değişir. videoId boşken sayfada yer tutucu görünür.
 export const MENTORLUK = {
-  videoId: "", // YouTube video kimliği (Kadir verecek)
-  baslik: "[Başlık buraya gelecek]",
-  altBaslik: "[Alt başlık buraya gelecek]",
+  videoId: "L_2y4a_k5hY", // Hande Hoca vaka videosu (vaka-analizi ile aynı)
+  baslik:
+    "Salona ve ders saatlerine bağlı kalmadan; bir fitness koçunun online işini 90 günde bu 4 adımlı yapıyla nasıl kurduk?",
+  altBaslik:
+    "Bu kısa videoda; Hande Hoca ile 90 günlük sürecin daha ilk 1,5 ayında Fitsistem yapısını nasıl kurduğumuzu ve ilk lansmanda hiç reklam vermeden 60 başvuru ile 7 online danışanı nasıl kazandığımızı adım adım izleyeceksiniz.",
   cta: "Şimdi Başvur",
-  videoYazisi: "[Video üstü yazı buraya gelecek]",
-  videoNotu: "[Video altı kısa açıklama buraya gelecek]",
-  kanitBaslik: "[Sosyal kanıt başlığı buraya gelecek]",
-  kanitAltBaslik: "[Sosyal kanıt alt başlığı buraya gelecek]",
+  // Boş bırakılan metin sayfada hiç görünmez.
+  videoYazisi: "",
+  videoNotu: "",
+  kanitBaslik: "",
+  kanitAltBaslik: "",
 } as const;
 
 // VSL video — /fitsistem (kilitli poster) ve /fitsistem/izle (izleme) ortak videoId kullanır.

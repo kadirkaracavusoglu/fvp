@@ -26,9 +26,9 @@ export function AnaVideo() {
       <span className="absolute inset-0 m-auto flex h-12 w-12 -translate-y-3 items-center justify-center rounded-full bg-white shadow-xl transition group-hover:scale-105 sm:h-[72px] sm:w-[72px] sm:translate-y-0">
         <svg viewBox="0 0 24 24" className="ml-1 h-6 w-6 fill-[#0d204d] sm:h-7 sm:w-7"><path d="M8 5v14l11-7z" /></svg>
       </span>
-      <span className="absolute bottom-3 left-4 right-4 text-balance text-[15px] min-[390px]:text-lg font-semibold leading-[1.1] tracking-[-0.03em] text-white sm:bottom-9 sm:left-11 sm:max-w-[60%] sm:text-[2.5rem]">
+      {MENTORLUK.videoYazisi && <span className="absolute bottom-3 left-4 right-4 text-balance text-[15px] min-[390px]:text-lg font-semibold leading-[1.1] tracking-[-0.03em] text-white sm:bottom-9 sm:left-11 sm:max-w-[60%] sm:text-[2.5rem]">
         {MENTORLUK.videoYazisi}
-      </span>
+      </span>}
     </button>
   );
 }

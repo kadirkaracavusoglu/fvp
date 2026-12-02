@@ -71,14 +71,16 @@ export function Kanitlar() {
     <>
       {(SONUCLAR.length > 0 || TASLAK) && (
         <section id="sonuclar" aria-label="Sonuçlar" className="mx-auto w-full max-w-[54rem] px-5 py-16 text-left sm:py-24">
+          {(MENTORLUK.kanitBaslik || MENTORLUK.kanitAltBaslik) && (
           <div className="mx-auto mb-10 max-w-2xl text-center">
-            <h2 className={`text-4xl leading-[1.05] sm:text-5xl ${BASLIK}`}>
+            {MENTORLUK.kanitBaslik && <h2 className={`text-4xl leading-[1.05] sm:text-5xl ${BASLIK}`}>
               {MENTORLUK.kanitBaslik}
-            </h2>
-            <p className="mt-4 text-pretty text-[17px] leading-relaxed text-[#5b6472]">
+            </h2>}
+            {MENTORLUK.kanitAltBaslik && <p className="mt-4 text-pretty text-[17px] leading-relaxed text-[#5b6472]">
               {MENTORLUK.kanitAltBaslik}
-            </p>
+            </p>}
           </div>
+          )}
           <div className={`grid items-start gap-5 ${tek ? "mx-auto max-w-sm" : "mx-auto max-w-sm sm:max-w-none sm:grid-cols-2 lg:grid-cols-3"}`}>
             {SONUCLAR.map((s) => <SonucKarti key={s.ad} s={s} />)}
             {Array.from({ length: bos }, (_, i) => (
