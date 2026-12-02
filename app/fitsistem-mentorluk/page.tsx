@@ -41,7 +41,6 @@ export default function FitsistemMentorlukPage() {
         <p className="mx-auto mt-7 max-w-2xl text-pretty text-[17px] leading-relaxed">
           {MENTORLUK.altBaslik}
         </p>
-        <div className="mt-9">{cta}</div>
 
         <div className="mx-auto mt-14 max-w-[54rem] overflow-hidden rounded-2xl border !border-[#e6e8ea] shadow-[0_30px_110px_-30px_rgba(13,32,77,0.35)]">
           <AnaVideo />
