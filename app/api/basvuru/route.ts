@@ -32,8 +32,8 @@ function answerSummary(answers: BasvuruCevaplar, labels: Record<string, string>)
 // GHL "Kaynak" alanı: kişinin hangi funnel sayfasından geldiğini gösterir.
 // (Önceden sabit "/fitsistem" yazıyordu; Vaka-Hande ve Vaka Analizi lead'leri
 // de Fitsistem'den gelmiş gibi görünüyordu.)
-function kaynakEtiketi(attr: Record<string, string> | undefined, tip: "opt-in" | "başvuru") {
-  const yol = String(attr?.first_landing_path || attr?.landing_path || "/fitsistem");
+function kaynakEtiketi(attr: Record<string, string> | undefined, tip: "opt-in" | "başvuru", varsayilan = "/fitsistem") {
+  const yol = String(attr?.first_landing_path || attr?.landing_path || varsayilan);
   const funnel = yol.startsWith("/fitsistem-mentorluk")
     ? "/fitsistem-mentorluk"
     : yol.startsWith("/vaka-analizi")
@@ -97,7 +97,7 @@ export async function POST(req: Request) {
     const ghlRes = await upsertGhlContact({
       firstName: fn, lastName: ln, email: mail, phone: tel,
       tags: mentorluk ? ["vsl-basvuru", "fitsistem-mentorluk"] : ["vsl-basvuru"],
-      source: kaynakEtiketi(attr, "başvuru"),
+      source: kaynakEtiketi(attr, "başvuru", mentorluk ? "/fitsistem-mentorluk" : "/fitsistem"),
       funnelStage: "application_submitted",
       form: mentorluk ? "mentorluk" : "vsl",
       instagram: ig,
@@ -130,7 +130,7 @@ export async function POST(req: Request) {
           instagram: ig,
           businessName: business,
           websiteUrl: web,
-          source: kaynakEtiketi(attr, "başvuru"),
+          source: kaynakEtiketi(attr, "başvuru", mentorluk ? "/fitsistem-mentorluk" : "/fitsistem"),
           formType: "vsl_basvuru",
           leadStage: "application_submitted",
           funnel: "fvp_vsl",
