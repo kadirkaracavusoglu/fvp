@@ -154,10 +154,11 @@ export async function POST(req: Request) {
     await markLeadGhlDelivery(supabaseAdmin, leadId, delivery);
 
     // Meta CAPI — yalnız tarayıcı pikseliyle aynı eventId gelirse (dedup); yoksa çift sayılır.
+    let capi = "yok";
     if (typeof eventId === "string" && /^[\w-]{8,80}$/.test(eventId)) {
       const cookie = req.headers.get("cookie") || "";
       const cerez = (ad: string) => cookie.match(new RegExp(`(?:^|; )${ad}=([^;]*)`))?.[1] || "";
-      await sendCapiEvent({
+      const c = await sendCapiEvent({
         eventName: "Lead",
         eventId,
         eventSourceUrl: `${SITE.url}${mentorluk ? "/fitsistem-mentorluk/basvuru-formu" : "/fitsistem/basvuru"}`,
@@ -173,9 +174,11 @@ export async function POST(req: Request) {
         userAgent: req.headers.get("user-agent") || undefined,
         customData: { content_name: mentorluk ? "Fitsistem Mentorluk başvuru" : "VSL başvuru", lead_segment: score.segment },
       });
+      capi = c.ok ? "ok" : c.skipped ? "kapali" : "hata";
     }
 
-    const res = NextResponse.json({ ok: true });
+    // capi: yalnız durum etiketi (ok / kapali / hata / yok) — kontrol için, gizli bilgi içermez.
+    const res = NextResponse.json({ ok: true, capi });
     const watchToken = createWatchToken(email);
     if (watchToken) res.cookies.set(WATCH_COOKIE, watchToken, watchCookieOptions);
     return res;
