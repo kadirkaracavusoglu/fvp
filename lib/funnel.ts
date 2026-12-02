@@ -40,8 +40,9 @@ export const MENTORLUK = {
   // Boş bırakılan metin sayfada hiç görünmez.
   videoYazisi: "",
   videoNotu: "",
-  kanitBaslik: "",
-  kanitAltBaslik: "",
+  kanitBaslik: "Birlikte çalıştığımız koçlardan gerçek sonuçlar",
+  kanitAltBaslik:
+    "Salondan online koçluğa geçen ve işini büyüten koçlar, süreci kendi anlatımlarıyla paylaşıyor.",
 } as const;
 
 // VSL video — /fitsistem (kilitli poster) ve /fitsistem/izle (izleme) ortak videoId kullanır.
