@@ -39,9 +39,11 @@ export function track(event: string, params: Params = {}) {
     w.gtag("event", event, params);
   }
   // Meta Pixel (yalnızca dönüşüm event'lerinde)
+  // params.eventID verilirse Meta'ya 4. argüman olarak gider (CAPI ile dedup için).
   const fbEvent = FB_MAP[event];
   if (fbEvent && typeof w.fbq === "function") {
-    w.fbq(FB_CUSTOM.has(fbEvent) ? "trackCustom" : "track", fbEvent, params);
+    const { eventID, ...rest } = params as Params & { eventID?: string };
+    w.fbq(FB_CUSTOM.has(fbEvent) ? "trackCustom" : "track", fbEvent, rest, ...(eventID ? [{ eventID }] : []));
   }
 }
 

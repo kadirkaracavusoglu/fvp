@@ -6,6 +6,7 @@ import { BASVURU_LABELS, FUNNEL, MENTORLUK_LABELS, scoreApplication, scoreMentor
 import { ghlAttributionPayload } from "@/lib/ghl";
 import { ensureOpportunity, postGhlWebhook, summarizeGhlDelivery, upsertGhlContact, type GhlStepResult } from "@/lib/ghl-contact";
 import { markLeadGhlDelivery } from "@/lib/lead-ghl-status";
+import { sendCapiEvent } from "@/lib/meta-capi";
 import { SITE } from "@/lib/site";
 import { dogrulaCevaplar, formTipi, soruListesi } from "@/lib/basvuru-dogrula";
 
@@ -46,7 +47,7 @@ function kaynakEtiketi(attr: Record<string, string> | undefined, tip: "opt-in" |
 
 export async function POST(req: Request) {
   try {
-    const { firstName, lastName, email, phone, instagram, businessName, websiteUrl, cevaplar, website, attribution, funnel } = await req.json();
+    const { firstName, lastName, email, phone, instagram, businessName, websiteUrl, cevaplar, website, attribution, funnel, eventId } = await req.json();
 
     if (isBot(website)) return NextResponse.json({ ok: true });
     if (!rateLimit(`basvuru:${clientIp(req)}`)) {
@@ -151,6 +152,26 @@ export async function POST(req: Request) {
       { label: "vsl_webhook", result: webhook },
     ]);
     await markLeadGhlDelivery(supabaseAdmin, leadId, delivery);
+
+    // Meta CAPI — yalnız tarayıcı pikseliyle aynı eventId gelirse (dedup); yoksa çift sayılır.
+    if (typeof eventId === "string" && /^[\w-]{8,80}$/.test(eventId)) {
+      const cookie = req.headers.get("cookie") || "";
+      const cerez = (ad: string) => cookie.match(new RegExp(`(?:^|; )${ad}=([^;]*)`))?.[1] || "";
+      await sendCapiEvent({
+        eventName: "Lead",
+        eventId,
+        eventSourceUrl: `${SITE.url}${mentorluk ? "/fitsistem-mentorluk/basvuru-formu" : "/fitsistem/basvuru"}`,
+        email: mail,
+        phone: tel,
+        firstName: fn,
+        lastName: ln,
+        fbp: attr?.fbp || cerez("_fbp"),
+        fbc: attr?.fbc || cerez("_fbc"),
+        ip: (req.headers.get("x-forwarded-for") || "").split(",")[0].trim() || undefined,
+        userAgent: req.headers.get("user-agent") || undefined,
+        customData: { content_name: mentorluk ? "Fitsistem Mentorluk başvuru" : "VSL başvuru", lead_segment: score.segment },
+      });
+    }
 
     const res = NextResponse.json({ ok: true });
     const watchToken = createWatchToken(email);

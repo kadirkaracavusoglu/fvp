@@ -120,6 +120,11 @@ export default function MentorlukBasvuruPage() {
     try {
       captureAttribution();
       const attribution = getAttribution();
+      // Piksel + CAPI aynı kimliği taşır → Meta tek Lead sayar.
+      const eventId =
+        typeof crypto !== "undefined" && "randomUUID" in crypto
+          ? crypto.randomUUID()
+          : `lead-${Date.now()}-${Math.random().toString(36).slice(2)}`;
       const res = await fetch("/api/basvuru", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -132,6 +137,7 @@ export default function MentorlukBasvuruPage() {
           website,
           attribution,
           funnel: "fitsistem-mentorluk",
+          eventId,
         }),
       });
       const data = await res.json().catch(() => ({ ok: false }));
@@ -140,7 +146,7 @@ export default function MentorlukBasvuruPage() {
         setSending(false);
         return;
       }
-      track("vsl_basvuru_submit", { location: "fitsistem-mentorluk" });
+      track("vsl_basvuru_submit", { location: "fitsistem-mentorluk", eventID: eventId });
       trackServer("vsl_basvuru_submit");
       router.push("/fitsistem-mentorluk/gorusme-saati");
     } catch {
