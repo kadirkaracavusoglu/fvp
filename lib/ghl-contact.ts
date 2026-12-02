@@ -55,6 +55,17 @@ const CF = {
   first_fbclid: "vWTR2lXxPOFNbn1zoRXR",
 } as const;
 
+// Fitsistem Mentorluk formu cevapları — GHL klasörü "Fitsistem Mentorluk Başvuru" (3 Ara 2026).
+// Bu funnel'ın cevapları yalnız buraya yazılır; skor/segment/özet/UTM ortak VSL alanlarında kalır.
+const CF_MENTORLUK = {
+  asama: "L1BandrHwEvpdxJzpkf1",
+  is_modeli: "uYXoPYyubHcSXdZMHKjl",
+  hedef_12_ay: "opnk6GtiYLzKdqlzbwHx",
+  darbogazlar: "DkpLvM58EY90GGmJnmXR",
+  neden_simdi: "XmqRtO2EyJo8PcUm5z8j",
+  yatirim: "kukuWhxUJoWvf35d3wbV",
+} as const;
+
 type CustomField = { id: string; value: string | number };
 
 function val(v: unknown): string {
@@ -74,6 +85,8 @@ export type GhlUpsertInput = {
   businessName?: string;
   websiteUrl?: string;
   answers?: BasvuruCevaplar;
+  /** "mentorluk" ise cevaplar Fitsistem Mentorluk klasörüne yazılır. */
+  form?: "vsl" | "mentorluk";
   lead?: { score?: number; segment?: string; reasons?: string[] };
   applicationSummary?: string;
   attribution?: Record<string, string> | null;
@@ -144,17 +157,21 @@ export async function upsertGhlContact(input: GhlUpsertInput): Promise<GhlStepRe
   };
 
   const a = input.answers || {};
-  push(CF.asama, a.asama);
-  push(CF.is_modeli, a.is_modeli);
-  push(CF.gelir, a.gelir);
-  push(CF.hedef_12_ay, a.hedef_12_ay);
-  push(CF.darbogazlar, a.darbogazlar);
-  push(CF.engel_detay, a.engel_detay);
-  push(CF.degismezse, a.degismezse);
-  push(CF.yatirim, a.yatirim);
-  push(CF.karar_hizi, a.karar_hizi);
-  push(CF.basari_kriteri, a.basari_kriteri);
-  push(CF.neden_simdi, a.neden_simdi);
+  if (input.form === "mentorluk") {
+    for (const [key, id] of Object.entries(CF_MENTORLUK)) push(id, a[key]);
+  } else {
+    push(CF.asama, a.asama);
+    push(CF.is_modeli, a.is_modeli);
+    push(CF.gelir, a.gelir);
+    push(CF.hedef_12_ay, a.hedef_12_ay);
+    push(CF.darbogazlar, a.darbogazlar);
+    push(CF.engel_detay, a.engel_detay);
+    push(CF.degismezse, a.degismezse);
+    push(CF.yatirim, a.yatirim);
+    push(CF.karar_hizi, a.karar_hizi);
+    push(CF.basari_kriteri, a.basari_kriteri);
+    push(CF.neden_simdi, a.neden_simdi);
+  }
   push(CF.businessName, input.businessName);
   push(CF.websiteUrl, input.websiteUrl);
   push(CF.instagram, input.instagram);

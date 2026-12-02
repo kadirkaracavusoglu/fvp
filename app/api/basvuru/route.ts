@@ -96,9 +96,10 @@ export async function POST(req: Request) {
     // AWAIT — serverless yanıt dönünce GHL isteğini kesmesin
     const ghlRes = await upsertGhlContact({
       firstName: fn, lastName: ln, email: mail, phone: tel,
-      tags: ["vsl-basvuru"],
+      tags: mentorluk ? ["vsl-basvuru", "fitsistem-mentorluk"] : ["vsl-basvuru"],
       source: kaynakEtiketi(attr, "başvuru"),
       funnelStage: "application_submitted",
+      form: mentorluk ? "mentorluk" : "vsl",
       instagram: ig,
       businessName: business,
       websiteUrl: web,
