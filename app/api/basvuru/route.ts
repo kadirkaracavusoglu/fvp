@@ -165,9 +165,11 @@ export async function POST(req: Request) {
         phone: tel,
         firstName: fn,
         lastName: ln,
-        fbp: attr?.fbp || cerez("_fbp"),
-        fbc: attr?.fbc || cerez("_fbc"),
-        ip: (req.headers.get("x-forwarded-for") || "").split(",")[0].trim() || undefined,
+        // Sunucunun okuduğu çerez önce; değerler meta-capi.ts'te biçim kontrolünden geçer.
+        fbp: cerez("_fbp") || String(attr?.fbp || ""),
+        fbc: cerez("_fbc") || String(attr?.fbc || ""),
+        // Vercel'in kendi yazdığı başlık (istemci taklit edemez).
+        ip: req.headers.get("x-real-ip") || req.headers.get("x-vercel-forwarded-for")?.split(",")[0].trim() || undefined,
         userAgent: req.headers.get("user-agent") || undefined,
         customData: { content_name: mentorluk ? "Fitsistem Mentorluk başvuru" : "VSL başvuru", lead_segment: score.segment },
       });

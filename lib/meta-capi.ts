@@ -14,6 +14,14 @@ const API = "https://graph.facebook.com/v21.0";
 
 export const capiEnabled = Boolean(PIXEL_ID && TOKEN);
 
+function gizle(v: string): string {
+  return TOKEN ? v.split(TOKEN).join("[gizli]") : v;
+}
+
+const FBP_RE = /^fb\.\d\.\d+\.\d+$/;
+const FBC_RE = /^fb\.\d\.\d+\.[\w.-]{1,500}$/;
+const IP_RE = /^(?:\d{1,3}(?:\.\d{1,3}){3}|[0-9a-fA-F:]{2,39})$/;
+
 function sha(v: string): string {
   return createHash("sha256").update(v).digest("hex");
 }
@@ -63,10 +71,10 @@ export async function sendCapiEvent(input: CapiInput): Promise<CapiResult> {
   if (fn) user_data.fn = [sha(fn)];
   const ln = norm(input.lastName);
   if (ln) user_data.ln = [sha(ln)];
-  if (input.fbp) user_data.fbp = input.fbp;
-  if (input.fbc) user_data.fbc = input.fbc;
-  if (input.ip) user_data.client_ip_address = input.ip;
-  if (input.userAgent) user_data.client_user_agent = input.userAgent;
+  if (input.fbp && FBP_RE.test(input.fbp)) user_data.fbp = input.fbp;
+  if (input.fbc && FBC_RE.test(input.fbc)) user_data.fbc = input.fbc;
+  if (input.ip && IP_RE.test(input.ip)) user_data.client_ip_address = input.ip;
+  if (input.userAgent) user_data.client_user_agent = input.userAgent.slice(0, 500);
 
   const body: Record<string, unknown> = {
     data: [
@@ -84,20 +92,20 @@ export async function sendCapiEvent(input: CapiInput): Promise<CapiResult> {
   };
 
   try {
-    const res = await fetch(`${API}/${PIXEL_ID}/events?access_token=${encodeURIComponent(TOKEN)}`, {
+    const res = await fetch(`${API}/${PIXEL_ID}/events`, {
       method: "POST",
-      headers: { "Content-Type": "application/json" },
+      headers: { "Content-Type": "application/json", Authorization: `Bearer ${TOKEN}` },
       body: JSON.stringify(body),
       signal: AbortSignal.timeout(4000),
     });
     if (!res.ok) {
-      const err = (await res.text().catch(() => "")).slice(0, 300);
+      const err = gizle((await res.text().catch(() => "")).slice(0, 300));
       console.error("meta capi failed:", res.status, err);
       return { ok: false, status: res.status, error: err };
     }
     return { ok: true, status: res.status };
   } catch (e) {
-    const err = e instanceof Error ? e.message : String(e);
+    const err = gizle(e instanceof Error ? e.message : String(e));
     console.error("meta capi error:", err);
     return { ok: false, error: err };
   }
