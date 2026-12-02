@@ -45,5 +45,12 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     priority: 0.8, // evergreen — SEO değeri yüksek
   }));
 
-  return [...staticPages, ...legalPages, ...categoryPages, ...postPages, ...guidePages];
+  const programPages = [{
+    url: `${BASE}/fitsistem-mentorluk`,
+    lastModified: new Date(),
+    changeFrequency: "monthly" as const,
+    priority: 0.8,
+  }];
+
+  return [...staticPages, ...programPages, ...legalPages, ...categoryPages, ...postPages, ...guidePages];
 }

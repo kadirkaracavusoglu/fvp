@@ -15,6 +15,7 @@ ${SITE.name} (${SITE.domain}), fitness sektörünün iş tarafına — koç, sal
 - [Bülten / Blog](${BASE}/bulten): Haftalık yazılar ve tüm içerik arşivi
 - [Rehberler](${BASE}/rehber): Kalıcı, aranan konularda derinlemesine rehberler
 - [Podcast — Fitness Pazarlama Anatomisi](${BASE}/podcast): Her Çarşamba yayınlanan bölümler
+- [Fitsistem Mentorluk Programı](${BASE}/fitsistem-mentorluk): Fitness koçlarının salona bağlı kalmadan online koçluk işini kurması ve büyütmesi için mentorluk programı; Hande Hoca vaka videosu ve görüşme başvurusu
 - [Manifesto](${BASE}/manifesto): Markanın duruşu ve temel inancı
 - [İletişim](${BASE}/iletisim): İletişim ve sponsorluk
 
