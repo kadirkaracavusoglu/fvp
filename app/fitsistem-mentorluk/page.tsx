@@ -32,6 +32,32 @@ export default function FitsistemMentorlukPage() {
     trackServer("vsl_optin_view");
   }, []);
 
+  // Teşhis ölçümü (3 Ara): kalış süresi + kaydırma derinliği. Yalnız sunucuya (Supabase), pikselde yok.
+  useEffect(() => {
+    const zamanlayicilar = [5, 15, 30, 60].map((sn) =>
+      window.setTimeout(() => {
+        if (document.visibilityState === "visible") trackServer(`page_sure_${sn}s`);
+      }, sn * 1000),
+    );
+    const gonderilen = new Set<number>();
+    const kaydir = () => {
+      const h = document.documentElement.scrollHeight - window.innerHeight;
+      if (h <= 0) return;
+      const oran = (window.scrollY / h) * 100;
+      for (const esik of [25, 50, 75, 100]) {
+        if (oran >= esik - 2 && !gonderilen.has(esik)) {
+          gonderilen.add(esik);
+          trackServer(`page_scroll_${esik}`);
+        }
+      }
+    };
+    window.addEventListener("scroll", kaydir, { passive: true });
+    return () => {
+      zamanlayicilar.forEach((t) => window.clearTimeout(t));
+      window.removeEventListener("scroll", kaydir);
+    };
+  }, []);
+
   function basvur() {
     track("cta_click", { location: "fitsistem-mentorluk" });
     trackServer("cta_click", { video: MENTORLUK.videoId });
