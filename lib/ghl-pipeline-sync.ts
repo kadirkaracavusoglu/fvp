@@ -23,6 +23,7 @@ const SATIS_ASAMASI = "Kazanıldı";
 // Randevu alan kişi bu aşamalardaysa otomatik "Randevu Aldı"ya taşınır (Kadir kararı, 3 Ara).
 const RANDEVU_CALENDAR_ID = "SSw6HZHR3j9veTWH8xTp";
 const RANDEVU_ASAMASI = "Randevu Aldı";
+const GECERLI_RANDEVU = new Set(["new", "confirmed", "showed", "noshow"]);
 const RANDEVU_ONCESI_ASAMALAR = new Set(["Yeni Başvuru", "Randevu Almadı"]);
 
 type Opp = {
@@ -87,7 +88,7 @@ async function randevuluKisiler(): Promise<Set<string>> {
   const set = new Set<string>();
   for (const e of data.events || []) {
     if (!e.contactId || e.deleted) continue;
-    if (e.appointmentStatus === "cancelled" || e.appointmentStatus === "invalid") continue;
+    if (!GECERLI_RANDEVU.has((e.appointmentStatus || "").toLowerCase())) continue;
     set.add(e.contactId);
   }
   return set;
