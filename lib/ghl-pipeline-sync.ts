@@ -20,6 +20,11 @@ const COACH_PIPELINE_ID = "U97w7H09T0DqU58ZyKT7";
 const ULASILDI_ASAMALARI = new Set(["Randevu Aldı", "Ödeme Aşaması", "Düşünüyor", "Kaybedildi", "Kazanıldı"]);
 const SATIS_ASAMASI = "Kazanıldı";
 
+// Randevu alan kişi bu aşamalardaysa otomatik "Randevu Aldı"ya taşınır (Kadir kararı, 3 Ara).
+const RANDEVU_CALENDAR_ID = "SSw6HZHR3j9veTWH8xTp";
+const RANDEVU_ASAMASI = "Randevu Aldı";
+const RANDEVU_ONCESI_ASAMALAR = new Set(["Yeni Başvuru", "Randevu Almadı"]);
+
 type Opp = {
   id: string;
   contactId?: string;
@@ -70,6 +75,35 @@ async function coachOpportunities(): Promise<Opp[]> {
   return out;
 }
 
+/** Strateji Görüşmesi takviminde geçerli (iptal edilmemiş) randevusu olan kişiler. */
+async function randevuluKisiler(): Promise<Set<string>> {
+  const now = Date.now();
+  const url =
+    `${GHL_BASE}/calendars/events?locationId=${LOCATION_ID}&calendarId=${RANDEVU_CALENDAR_ID}` +
+    `&startTime=${now - 120 * 86400000}&endTime=${now + 120 * 86400000}`;
+  const res = await fetch(url, { headers: { ...headers(), Version: "2021-04-15" }, cache: "no-store" });
+  if (!res.ok) throw new Error(`calendar ${res.status}`);
+  const data = (await res.json()) as { events?: { contactId?: string; appointmentStatus?: string; deleted?: boolean }[] };
+  const set = new Set<string>();
+  for (const e of data.events || []) {
+    if (!e.contactId || e.deleted) continue;
+    if (e.appointmentStatus === "cancelled" || e.appointmentStatus === "invalid") continue;
+    set.add(e.contactId);
+  }
+  return set;
+}
+
+async function asamaTasi(oppId: string, stageId: string): Promise<boolean> {
+  const res = await fetch(`${GHL_BASE}/opportunities/${oppId}`, {
+    method: "PUT",
+    headers: { ...headers(), "Content-Type": "application/json" },
+    body: JSON.stringify({ pipelineId: COACH_PIPELINE_ID, pipelineStageId: stageId }),
+    cache: "no-store",
+  });
+  if (!res.ok) console.error("pipeline sync stage move:", oppId, res.status);
+  return res.ok;
+}
+
 type Yazilmis = { rowId: string; revenue: number; meta: Record<string, unknown> };
 
 async function yazilmisOlaylar(): Promise<Map<string, Yazilmis>> {
@@ -96,10 +130,31 @@ async function yazilmisOlaylar(): Promise<Map<string, Yazilmis>> {
 export async function syncGhlPipeline(): Promise<SyncResult> {
   if (!LOCATION_KEY || !supabaseAdmin) return { ok: false, skipped: true };
   try {
-    const [names, opps, done] = await Promise.all([stageNames(), coachOpportunities(), yazilmisOlaylar()]);
+    const [names, opps, done, randevulu] = await Promise.all([
+      stageNames(),
+      coachOpportunities(),
+      yazilmisOlaylar(),
+      randevuluKisiler().catch((e) => {
+        console.error("pipeline sync calendar:", e instanceof Error ? e.message : e);
+        return new Set<string>();
+      }),
+    ]);
+    const randevuStageId = [...names].find(([, n]) => n === RANDEVU_ASAMASI)?.[0];
     let written = 0;
     for (const o of opps) {
-      const stage = names.get(o.pipelineStageId || "") || "";
+      let stage = names.get(o.pipelineStageId || "") || "";
+      if (
+        randevuStageId &&
+        o.status === "open" &&
+        o.contactId &&
+        RANDEVU_ONCESI_ASAMALAR.has(stage) &&
+        randevulu.has(o.contactId) &&
+        (await asamaTasi(o.id, randevuStageId))
+      ) {
+        stage = RANDEVU_ASAMASI;
+        o.lastStageChangeAt = new Date().toISOString();
+        written += 1;
+      }
       const won = stage === SATIS_ASAMASI || o.status === "won";
       const events: string[] = [];
       if (won || ULASILDI_ASAMALARI.has(stage)) events.push("vsl_reached");
