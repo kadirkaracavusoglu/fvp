@@ -16,10 +16,10 @@ const SUREC = [
   },
   {
     baslik: "Görüşme saatinizi seçin",
-    metin: "Formun ardından takvimden size uygun bir gün ve saat seçin. Saat ve görüşme bağlantısı e-postanıza gelir.",
+    metin: "Formun ardından takvimden size uygun bir gün ve saat seçin. Görüşme saati e-postanıza gelir; o saatte sizi telefonla ararız.",
   },
   {
-    baslik: "30 dakika görüşelim",
+    baslik: "20 dakika telefonda görüşelim",
     metin: "İşinize birlikte bakıyoruz. Size yardımcı olabileceğimizi düşünürsek Fitsistem'i hangi sırayla kurabileceğinizi konuşuyoruz.",
   },
 ];

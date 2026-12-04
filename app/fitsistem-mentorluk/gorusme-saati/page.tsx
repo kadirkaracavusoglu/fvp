@@ -53,7 +53,7 @@ export default function MentorlukRandevuPage() {
             Başvurunuz tamamlandı. Şimdi size uygun görüşme saatini seçin.
           </h1>
           <p className="mx-auto mt-4 max-w-2xl text-base text-gray-400 sm:text-lg">
-            Bu 30 dakikalık görüşmede işinizin bugün nerede olduğuna, nereye
+            Bu 20 dakikalık telefon görüşmesinde işinizin bugün nerede olduğuna, nereye
             ulaşmak istediğinize ve arada eksik kalan parçalara birlikte
             bakacağız.
           </p>

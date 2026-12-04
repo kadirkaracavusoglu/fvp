@@ -46,7 +46,8 @@ export default function MentorlukTesekkurlerPage() {
                 <strong className="text-[#0d204d]">
                   E-posta kutunuzu kontrol edin.
                 </strong>{" "}
-                Görüşmenin saati ve bağlantısı e-posta adresinize gönderildi.
+                Görüşmenin saati e-posta adresinize gönderildi. O saatte
+                başvuruda yazdığınız numaradan sizi arayacağız.
                 Birkaç dakikada gelmezse spam ve promosyonlar klasörüne bakın.
                 Maili bulunca görüşmeyi takviminize ekleyin; saat geldiğinde
                 aklınızda olsun.
