@@ -52,8 +52,8 @@ export default function VakaHandeRandevuPage() {
             Başvurunuz tamamlandı. Şimdi size uygun görüşme saatini seçin.
           </h1>
           <p className="mx-auto mt-4 max-w-2xl text-base text-gray-400 sm:text-lg">
-            Bu 30 dakikalık görüşmede işinin bugün nerede olduğuna, nereye
-            ulaşmak istediğine ve arada eksik kalan parçalara birlikte
+            Bu 20 dakikalık telefon görüşmesinde işinizin bugün nerede olduğuna, nereye
+            ulaşmak istediğinize ve arada eksik kalan parçalara birlikte
             bakacağız.
           </p>
           <p className="mx-auto mt-3 max-w-2xl text-base text-gray-400 sm:text-lg">

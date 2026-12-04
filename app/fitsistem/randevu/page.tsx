@@ -50,7 +50,7 @@ export default function VslRandevuPage() {
             Başvurunuz tamamlandı. Şimdi size uygun görüşme saatini seçin.
           </h1>
           <p className="mx-auto mt-4 max-w-2xl text-base text-gray-400 sm:text-lg">
-            Bu 30 dakikalık görüşmede işinin bugün nerede olduğunu, nereye
+            Bu 20 dakikalık telefon görüşmesinde işinizin bugün nerede olduğunu, nereye
             ulaşmak istediğinizi ve bunun önündeki en önemli problemi birlikte
             değerlendireceğiz.
           </p>
