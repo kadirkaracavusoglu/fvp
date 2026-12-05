@@ -4,6 +4,7 @@
 
 import { useEffect } from "react";
 import { captureAttribution, track, trackServer } from "@/lib/tracking";
+import { isInFrame } from "@/lib/thankyou-router";
 import { OnGorusmeEgitimi } from "@/components/lp/OnGorusmeEgitimi";
 import { BASLIK } from "@/components/lp/mentorluk/ui";
 
@@ -13,6 +14,16 @@ const KANITLAR: { ad: string; sonuc: string; alinti: string; detay?: string }[] 
 
 export default function MentorlukTesekkurlerPage() {
   useEffect(() => {
+    // GHL takvimi randevu sonrası buraya yönlendiriyor; takvim kutusunun (iframe) içinde
+    // açıldıysa sayfayı tam ekrana taşı. Ölçüm üst pencerede atılır (çift sayılmasın).
+    if (isInFrame()) {
+      try {
+        window.top!.location.replace(window.location.href);
+        return;
+      } catch {
+        /* üst pencereye erişilemezse burada göster */
+      }
+    }
     captureAttribution();
     track("vsl_thankyou_view", { location: "fitsistem-mentorluk" });
     trackServer("vsl_thankyou_view");

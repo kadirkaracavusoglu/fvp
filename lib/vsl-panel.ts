@@ -87,6 +87,21 @@ export type RecentLead = {
   createdAt: string;
 };
 
+/** 5 Ara 2026 — reklam kreatifi (utm_content, ilk dokunuş) bazında huni. */
+export type CreativeRow = {
+  key: string;
+  label: string;
+  visits: number;
+  stay15: number;
+  scrollEnd: number;
+  cta: number;
+  formStart: number;
+  applications: number;
+  booked: number;
+  sales: number;
+  revenue: number;
+};
+
 export type AnswerBreakdown = {
   key: string;
   label: string;
@@ -152,6 +167,9 @@ export type VslPanelData = {
     leadToSaleAvgMinutes: number | null;
     leadToSaleMeasured: number;
     utmRate: number | null;
+    formStarts: number;
+    formStartRate: number | null;
+    formStartCost: number | null;
   };
   /** Önceki EŞİT UZUNLUKTA dönem (16 Eyl 2026 — Mert panelinden taşındı):
    *  rakamın iyi mi kötü mü olduğu ancak kıyasla anlaşılır. Hesap hafif tutuldu
@@ -160,6 +178,9 @@ export type VslPanelData = {
   funnel: FunnelStep[];
   form: FunnelStep[];
   video: FunnelStep[];
+  /** Sayfa ilgisi: kalış süresi + kaydırma derinliği (3 Ara 2026'dan itibaren ölçülüyor). */
+  engagement: FunnelStep[];
+  creatives: CreativeRow[];
   channels: ChannelRow[];
   questionBreakdown: AnswerBreakdown[];
   recentLeads: RecentLead[];
@@ -755,6 +776,28 @@ function hasCampaign(attr?: Record<string, string> | null): boolean {
   );
 }
 
+/** Reklam kreatifinin adı (ilk dokunuş utm_content). Ücretli değilse kanal adı. */
+function creativeKey(attr?: Record<string, string> | null): string {
+  const kanal = channelKey(attr);
+  if (kanal !== "meta") return `kanal:${kanal}`;
+  let c = firstTouchAttr(attr).utm_content || "";
+  try {
+    c = decodeURIComponent(c.replace(/\+/g, " "));
+  } catch {
+    /* bozuk kodlama — ham değer kalır */
+  }
+  c = c.replace(/\s+/g, " ").trim();
+  if (!c || /\{\{.*\}\}/.test(c)) return "meta:?";
+  return `meta:${c}`;
+}
+
+function creativeLabel(key: string): string {
+  if (key === "meta:?") return "Meta reklam (kreatif adı yok)";
+  if (key.startsWith("meta:")) return key.slice(5);
+  const kanal = key.slice(6);
+  return CHANNEL_LABELS[kanal] || kanal;
+}
+
 const CHANNEL_LABELS: Record<string, string> = {
   meta: "Meta reklam",
   google: "Google / YouTube",
@@ -945,11 +988,16 @@ export async function getVslPanelData(
       leadToSaleAvgMinutes: null,
       leadToSaleMeasured: 0,
       utmRate: null,
+      formStarts: 0,
+      formStartRate: null,
+      formStartCost: null,
     },
     prev: null,
     funnel: [],
     form: [],
     video: [],
+    engagement: [],
+    creatives: [],
     channels: [],
     questionBreakdown: [],
     recentLeads: [],
@@ -1205,7 +1253,39 @@ export async function getVslPanelData(
       },
     ];
 
-    const funnel = vslFunnel;
+    // Sayfa ilgisi (kalış + kaydırma) — mentorluk LP'sinde 3 Ara 2026'dan beri ölçülüyor.
+    const stay5 = uniqueBy(events, "page_sure_5s");
+    const stay15 = uniqueBy(events, "page_sure_15s");
+    const stay30 = uniqueBy(events, "page_sure_30s");
+    const stay60 = uniqueBy(events, "page_sure_60s");
+    const scroll50 = uniqueBy(events, "page_scroll_50");
+    const scrollEnd = uniqueBy(events, "page_scroll_100");
+    const engagement: FunnelStep[] =
+      stay5 + scroll50 === 0
+        ? []
+        : [
+            { key: "visit", label: "Sayfaya geldi (ölçüm 3 Ara 19:22'de başladı)", count: visits, pct: 100 },
+            { key: "s5", label: "5 sn+ kaldı", count: stay5, pct: pct(stay5, visits) },
+            { key: "s15", label: "15 sn+ kaldı", count: stay15, pct: pct(stay15, visits), pctPrev: pct(stay15, stay5) },
+            { key: "s30", label: "30 sn+ kaldı", count: stay30, pct: pct(stay30, visits), pctPrev: pct(stay30, stay15) },
+            { key: "s60", label: "1 dk+ kaldı", count: stay60, pct: pct(stay60, visits), pctPrev: pct(stay60, stay30) },
+            { key: "scroll50", label: "Sayfanın yarısına indi", count: scroll50, pct: pct(scroll50, visits) },
+            { key: "scroll100", label: "Sayfanın sonuna indi", count: scrollEnd, pct: pct(scrollEnd, visits), pctPrev: pct(scrollEnd, scroll50) },
+          ];
+
+    // Mentorluk'ta opt-in/kilit adımı yok → ana huni gerçek adımlarla kurulur.
+    const mentorlukFunnel: FunnelStep[] = [
+      { key: "visit", label: "Sayfaya geldi", count: visits, pct: 100 },
+      { key: "stay15", label: "15 sn+ kaldı", count: stay15, pct: pct(stay15, visits), pctPrev: pct(stay15, visits) },
+      { key: "cta", label: "Başvuru butonuna bastı", count: cta, pct: pct(cta, visits), pctPrev: pct(cta, stay15) },
+      { key: "formStart", label: "Forma girdi", count: formStart, pct: pct(formStart, visits), pctPrev: pct(formStart, cta) },
+      { key: "apply", label: "Başvuruyu gönderdi", count: applications, pct: pct(applications, visits), pctPrev: pct(applications, formStart) },
+      { key: "calendar", label: "Takvimi gördü", count: calendarViews, pct: pct(calendarViews, visits), pctPrev: pct(calendarViews, applications) },
+      { key: "booked", label: "Randevu aldı", count: booked, pct: pct(booked, visits), pctPrev: pct(booked, calendarViews) },
+      { key: "sale", label: "Satış", count: sales, pct: pct(sales, visits), pctPrev: pct(sales, booked) },
+    ];
+    const isMentorluk = funnelKey === "fitsistem-mentorluk";
+    const funnel = isMentorluk ? mentorlukFunnel : vslFunnel;
 
     const vslForm: FunnelStep[] = [
       { key: "start", label: "Forma girdi", count: formStart, pct: 100 },
@@ -1246,7 +1326,48 @@ export async function getVslPanelData(
       },
     ];
 
-    const form = vslForm;
+    // Mentorluk: her soru ayrı satır → kişinin hangi soruda bıraktığı görünür.
+    const KISA: Record<string, string> = {
+      asama: "Aşama sorusu",
+      is_modeli: "Koçluk modeli sorusu",
+      hedef_12_ay: "90 gün hedefi sorusu",
+      darbogazlar: "Zorlanılan konu sorusu",
+      neden_simdi: "Neden şimdi sorusu",
+      yatirim: "Fiyat sorusu (30.000 TL)",
+    };
+    const mentorlukForm: FunnelStep[] = [{ key: "start", label: "Forma girdi", count: formStart, pct: 100 }];
+    // Koşullu (bazılarına atlanan) soru bir önceki adım sayılmaz → oranlar %100'ü aşmaz.
+    let oncekiSabit = formStart;
+    formSorulari.forEach((soru, i) => {
+      const count = uniqueBy(events, `vsl_basvuru_s${i + 1}`);
+      const kosullu = Boolean(soru.atla);
+      mentorlukForm.push({
+        key: `s${i + 1}`,
+        label: (KISA[soru.key] || soru.key) + (kosullu ? " (yalnız bazılarına)" : ""),
+        count,
+        pct: pct(count, formStart),
+        pctPrev: kosullu ? null : pct(count, oncekiSabit),
+      });
+      if (!kosullu) oncekiSabit = count;
+    });
+    mentorlukForm.push(
+      {
+        key: "contact",
+        label: "İletişim ekranı",
+        count: formContact,
+        pct: pct(formContact, formStart),
+        pctPrev: pct(formContact, oncekiSabit),
+      },
+      {
+        key: "submit",
+        label: "Başvuruyu gönderdi",
+        count: applications || formSubmitEvent,
+        pct: pct(applications || formSubmitEvent, formStart),
+        pctPrev: pct(applications || formSubmitEvent, formContact),
+      },
+    );
+    // Not: koşullu atlanan sorular (ör. 2. soru) bazı kişilerde hiç görünmez; o satır düşük çıkar.
+    const form = isMentorluk ? mentorlukForm : vslForm;
 
     const video: FunnelStep[] = [
       {
@@ -1359,6 +1480,54 @@ export async function getVslPanelData(
       row.roas = row.spend > 0 && row.revenue > 0 ? Math.round((row.revenue / row.spend) * 100) / 100 : null;
     }
 
+    // 🎨 Kreatif kırılımı — ilk dokunuş utm_content (kanal tablosuyla aynı kural).
+    const creativeMap = new Map<string, CreativeRow>();
+    const creativeRow = (key: string): CreativeRow => {
+      let row = creativeMap.get(key);
+      if (!row) {
+        row = { key, label: creativeLabel(key), visits: 0, stay15: 0, scrollEnd: 0, cta: 0, formStart: 0, applications: 0, booked: 0, sales: 0, revenue: 0 };
+        creativeMap.set(key, row);
+      }
+      return row;
+    };
+    const CREATIVE_EVENTS: Record<string, keyof CreativeRow> = {
+      vsl_optin_view: "visits",
+      page_sure_15s: "stay15",
+      page_scroll_100: "scrollEnd",
+      cta_click: "cta",
+      vsl_basvuru_start: "formStart",
+    };
+    const seenCreative = new Set<string>();
+    for (const event of events) {
+      const field = CREATIVE_EVENTS[event.name];
+      if (!field) continue;
+      const id = `${event.name}:${event.session_id || `${event.created_at}-${event.path}`}`;
+      if (seenCreative.has(id)) continue;
+      seenCreative.add(id);
+      (creativeRow(creativeKey(event.attribution))[field] as number) += 1;
+    }
+    for (const row of applicationRows) creativeRow(creativeKey(row.attribution)).applications += 1;
+    for (const a of funnelAppts) creativeRow(creativeKey(a.attribution)).booked += 1;
+    for (const row of saleRows) {
+      const c = creativeRow(creativeKey(row.attribution));
+      c.sales += 1;
+      c.revenue += eventRevenue(row);
+    }
+    // Tek tük ziyaretli eski/yanlış etiketli kreatifler "Diğer" satırında toplanır.
+    const diger: CreativeRow = { key: "diger", label: "Diğer kreatifler (3'ten az ziyaret)", visits: 0, stay15: 0, scrollEnd: 0, cta: 0, formStart: 0, applications: 0, booked: 0, sales: 0, revenue: 0 };
+    const anaKreatifler: CreativeRow[] = [];
+    for (const c of creativeMap.values()) {
+      if (c.visits + c.formStart + c.applications + c.booked + c.sales === 0) continue;
+      if (c.visits >= 3 || c.applications + c.booked + c.sales > 0) {
+        anaKreatifler.push(c);
+        continue;
+      }
+      for (const f of ["visits", "stay15", "scrollEnd", "cta", "formStart", "applications", "booked", "sales", "revenue"] as const) diger[f] += c[f];
+    }
+    if (diger.visits + diger.formStart > 0) anaKreatifler.push(diger);
+    const creatives = anaKreatifler
+      .sort((a, b) => Number(a.key === "diger") - Number(b.key === "diger") || b.applications - a.applications || b.formStart - a.formStart || b.visits - a.visits);
+
     const recentLeads = leads
       .filter(
         (l) => l.form_type === APPLICATION_TYPE || l.form_type === "vsl_randevu",
@@ -1396,11 +1565,15 @@ export async function getVslPanelData(
         value: `${leads.length} kayıt`,
         state: leads.length ? "ok" : "warn",
       },
-      {
-        label: "Opt-in → Supabase",
-        value: `${optins} kişi`,
-        state: optins ? "ok" : "warn",
-      },
+      ...(isMentorluk
+        ? []
+        : [
+            {
+              label: "Opt-in → Supabase",
+              value: `${optins} kişi`,
+              state: optins ? ("ok" as const) : ("warn" as const),
+            },
+          ]),
       {
         label: "Başvuru → Supabase",
         value: `${applications} kişi`,
@@ -1490,11 +1663,16 @@ export async function getVslPanelData(
         leadToSaleAvgMinutes: leadToSale.avgMinutes,
         leadToSaleMeasured: leadToSale.measured,
         utmRate: pct(utmCaptured, optins + applications),
+        formStarts: formStart,
+        formStartRate: pct(formStart, visits),
+        formStartCost: cost(spend, formStart),
       },
       prev,
       funnel,
       form,
       video,
+      engagement,
+      creatives,
       channels: [...channelMap.values()].sort(
         (a, b) =>
           b.applications - a.applications ||
@@ -1523,6 +1701,6 @@ export const PANEL_RANGES: { key: PanelRange; label: string }[] = [
 ];
 
 /** Panel verisi 60 sn önbellekte tutulur (aralık + funnel + özel tarih anahtarın parçası). */
-export const getVslPanelDataCached = unstable_cache(getVslPanelData, ["vsl-panel-v1"], {
+export const getVslPanelDataCached = unstable_cache(getVslPanelData, ["vsl-panel-v2"], {
   revalidate: 60,
 });

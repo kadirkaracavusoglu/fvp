@@ -146,6 +146,7 @@ export function PanelView({
   customTo: string;
 }) {
   const active = data.range;
+  const mentorluk = funnel === "fitsistem-mentorluk";
   const funnelLabel = PANEL_FUNNELS.find((f) => f.key === funnel)?.label ?? "Fitsistem";
   return (
     <div className="min-h-screen bg-[#f4f6f9] px-5 py-8 text-[#0d204d]">
@@ -247,11 +248,19 @@ export function PanelView({
                 value={money(data.kpi.cpa)}
                 sub="harcama ÷ satış"
               />
-              <Kpi
-                label="Opt-in maliyeti"
-                value={money(data.kpi.optinCost)}
-                sub="harcama ÷ opt-in"
-              />
+              {mentorluk ? (
+                <Kpi
+                  label="Form başlatma maliyeti"
+                  value={money(data.kpi.formStartCost)}
+                  sub="harcama ÷ forma giren"
+                />
+              ) : (
+                <Kpi
+                  label="Opt-in maliyeti"
+                  value={money(data.kpi.optinCost)}
+                  sub="harcama ÷ opt-in"
+                />
+              )}
               <Kpi
                 label="CPL"
                 value={money(data.kpi.leadCost)}
@@ -277,13 +286,21 @@ export function PanelView({
                 prev={data.prev?.visits}
                 sub="VSL sayfasını gördü"
               />
-              <Kpi
-                label="Opt-in"
-                value={String(data.kpi.optins)}
-                cur={data.kpi.optins}
-                prev={data.prev?.optins}
-                sub={`ziyaret → opt-in ${pct(data.kpi.optinRate)}`}
-              />
+              {mentorluk ? (
+                <Kpi
+                  label="Forma giren"
+                  value={String(data.kpi.formStarts)}
+                  sub={`ziyaret → form ${pct(data.kpi.formStartRate)}`}
+                />
+              ) : (
+                <Kpi
+                  label="Opt-in"
+                  value={String(data.kpi.optins)}
+                  cur={data.kpi.optins}
+                  prev={data.prev?.optins}
+                  sub={`ziyaret → opt-in ${pct(data.kpi.optinRate)}`}
+                />
+              )}
               <Kpi
                 label="Conv. page %"
                 value={pct(data.kpi.visitToApplicationRate)}
@@ -352,9 +369,67 @@ export function PanelView({
 
             <div className="mb-4 grid gap-4 lg:grid-cols-[1.25fr_1fr]">
               <FunnelCard title="Ana Huni" steps={data.funnel} />
-              <FunnelCard title="Başvuru Formu" steps={data.form} />
+              <FunnelCard title="Başvuru Formu (soru soru)" steps={data.form} />
+              {data.engagement.length > 0 && (
+                <FunnelCard title="Sayfa İlgisi (kalış + kaydırma)" steps={data.engagement} />
+              )}
               <FunnelCard title="Video Derinliği" steps={data.video} />
             </div>
+
+            {data.creatives.length > 0 && (
+              <section className="mt-4 rounded-xl border border-[#e6e8ea] bg-white p-5">
+                <h2 className="text-sm font-bold uppercase tracking-wide">
+                  Kreatif Kırılımı
+                </h2>
+                <p className="mt-1 text-xs text-gray-400">
+                  İlk dokunuştaki reklam adı (utm_content). Yüzdeler o kreatifin ziyaretine göre.
+                </p>
+                <div className="mt-4 overflow-x-auto">
+                  <table className="w-full min-w-[980px] text-left text-sm">
+                    <thead className="text-xs uppercase tracking-wide text-gray-400">
+                      <tr>
+                        <th className="pb-2">Kreatif</th>
+                        <th className="pb-2 text-right">Ziyaret</th>
+                        <th className="pb-2 text-right">15 sn+</th>
+                        <th className="pb-2 text-right">Sona indi</th>
+                        <th className="pb-2 text-right">Buton</th>
+                        <th className="pb-2 text-right">Forma girdi</th>
+                        <th className="pb-2 text-right">Başvuru</th>
+                        <th className="pb-2 text-right">Ziyaret → başvuru</th>
+                        <th className="pb-2 text-right">Randevu</th>
+                        <th className="pb-2 text-right">Satış</th>
+                        <th className="pb-2 text-right">Ciro</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {data.creatives.map((c) => {
+                        const oran = (n: number) =>
+                          c.visits ? ` (${Math.round((n / c.visits) * 100)}%)` : "";
+                        return (
+                          <tr key={c.key} className="border-t border-[#e6e8ea]">
+                            <td className="py-3 font-semibold">{c.label}</td>
+                            <td className="py-3 text-right tabular-nums">{c.visits}</td>
+                            <td className="py-3 text-right tabular-nums">{c.stay15}<span className="text-gray-400">{oran(c.stay15)}</span></td>
+                            <td className="py-3 text-right tabular-nums">{c.scrollEnd}<span className="text-gray-400">{oran(c.scrollEnd)}</span></td>
+                            <td className="py-3 text-right tabular-nums">{c.cta}</td>
+                            <td className="py-3 text-right tabular-nums">{c.formStart}</td>
+                            <td className="py-3 text-right tabular-nums font-semibold">{c.applications}</td>
+                            <td className="py-3 text-right tabular-nums">
+                              {c.visits ? `${((c.applications / c.visits) * 100).toFixed(1)}%` : "—"}
+                            </td>
+                            <td className="py-3 text-right tabular-nums">{c.booked}</td>
+                            <td className="py-3 text-right tabular-nums">{c.sales}</td>
+                            <td className="py-3 text-right tabular-nums">
+                              {c.revenue > 0 ? money(c.revenue) : "—"}
+                            </td>
+                          </tr>
+                        );
+                      })}
+                    </tbody>
+                  </table>
+                </div>
+              </section>
+            )}
 
             <section className="mt-4 rounded-xl border border-[#e6e8ea] bg-white p-5">
               <h2 className="text-sm font-bold uppercase tracking-wide">
