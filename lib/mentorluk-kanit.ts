@@ -9,6 +9,8 @@ export type Sonuc = {
   videoId?: string;
   /** Dikey (9:16) kapak görseli: public/mentorluk/ içine. Yoksa YouTube kapağı kullanılır. */
   kapak?: string;
+  /** Video yoksa koçun fotoğrafı: public/mentorluk/koclar/ içine (ör. "/mentorluk/koclar/ayse.webp"). */
+  foto?: string;
   alinti?: string;
 };
 

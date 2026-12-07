@@ -344,7 +344,14 @@ export function PanelView({
                 <Kpi
                   label="IG profil ziyareti"
                   value={String(data.kpi.profileVisits)}
-                  sub={`${money(data.kpi.profileVisitCost)} / ziyaret · ${data.kpi.igFollows} takip`}
+                  sub={`${money(data.kpi.profileVisitCost)} / ziyaret`}
+                />
+              )}
+              {data.kpi.igFollows > 0 && (
+                <Kpi
+                  label="IG takip"
+                  value={String(data.kpi.igFollows)}
+                  sub={`${money(data.kpi.spend / data.kpi.igFollows)} / takip (toplam harcama)`}
                 />
               )}
               <Kpi
@@ -358,14 +365,9 @@ export function PanelView({
                 sub="görüşmeye katılan → satış"
               />
               <Kpi
-                label="Lead → randevu süresi"
-                value={durationMinutes(data.kpi.leadToAppointmentMinutes)}
-                sub={`${data.kpi.leadToAppointmentMeasured} ölçüm · ort. ${durationMinutes(data.kpi.leadToAppointmentAvgMinutes)}`}
-              />
-              <Kpi
-                label="Lead → satış süresi"
+                label="Lead satış medyanı"
                 value={durationMinutes(data.kpi.leadToSaleMinutes)}
-                sub={`${data.kpi.leadToSaleMeasured} ölçüm · ort. ${durationMinutes(data.kpi.leadToSaleAvgMinutes)}`}
+                sub={`CRM'e eklenen kişi ortalama bu sürede satın alıyor · ${data.kpi.leadToSaleMeasured} satış`}
               />
               <Kpi
                 label="Randevu → görüşme süresi"
