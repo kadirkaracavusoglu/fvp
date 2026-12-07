@@ -394,14 +394,120 @@ export function PanelView({
 
             {data.creatives.length > 0 && (() => {
               const rows = data.creatives;
+              const sum = (f: (c: (typeof rows)[number]) => number) => rows.reduce((t, c) => t + f(c), 0);
+              const tot = {
+                spend: sum((c) => c.spend || 0),
+                profile: sum((c) => c.profileVisits),
+                visits: sum((c) => c.visits),
+                stay15: sum((c) => c.stay15),
+                scrollEnd: sum((c) => c.scrollEnd),
+                cta: sum((c) => c.cta),
+                formStart: sum((c) => c.formStart),
+                applications: sum((c) => c.applications),
+                booked: sum((c) => c.booked),
+                sales: sum((c) => c.sales),
+                revenue: sum((c) => c.revenue),
+              };
+              const cpl = rows
+                .filter((c) => c.spend && c.applications)
+                .map((c) => (c.spend as number) / c.applications);
+              const bestCpl = cpl.length ? Math.min(...cpl) : null;
+              const dash = (n: number) => (n ? String(n) : "—");
+              const oran = (n: number, d: number) => (d ? `${Math.round((n / d) * 100)}%` : "—");
+              const maliyet = (sp: number | null, n: number) => (sp && n ? money(sp / n) : "—");
+              const th = "pb-2 text-right font-semibold";
+              const td = "py-3 text-right tabular-nums";
+              return (
+                <section className="mt-4 rounded-xl border border-[#e6e8ea] bg-white p-5">
+                  <h2 className="text-sm font-bold uppercase tracking-wide">Kreatif Kırılımı — Tablo</h2>
+                  <p className="mt-1 text-xs text-gray-400">
+                    Yalnız reklamlar (ilk dokunuştaki reklam adı). Kalış ve kaydırma yüzdeleri o reklamın ziyaretine göre;
+                    maliyetler Meta harcamasından. Yeşil: en ucuz başvuru.
+                  </p>
+                  <div className="mt-4 overflow-x-auto">
+                    <table className="w-full min-w-[1320px] text-left text-sm">
+                      <thead className="text-xs uppercase tracking-wide text-gray-400">
+                        <tr>
+                          <th className="sticky left-0 z-10 min-w-[200px] bg-white pb-2 pr-3 font-semibold">Reklam</th>
+                          <th className={`${th} whitespace-nowrap px-2`}>Harcama</th>
+                          <th className={`${th} whitespace-nowrap px-2`}>Profil ziyareti</th>
+                          <th className={`${th} whitespace-nowrap px-2`}>Ziyaret</th>
+                          <th className={`${th} whitespace-nowrap px-2`}>Ziyaret maliyeti</th>
+                          <th className={`${th} whitespace-nowrap px-2`}>15 sn+</th>
+                          <th className={`${th} whitespace-nowrap px-2`}>Sona indi</th>
+                          <th className={`${th} whitespace-nowrap px-2`}>Buton</th>
+                          <th className={`${th} whitespace-nowrap px-2`}>Forma girdi</th>
+                          <th className={`${th} whitespace-nowrap px-2`}>Başvuru</th>
+                          <th className={`${th} whitespace-nowrap px-2`}>Ziyaret → başvuru</th>
+                          <th className={`${th} whitespace-nowrap px-2`}>Başvuru maliyeti</th>
+                          <th className={`${th} whitespace-nowrap px-2`}>Randevu</th>
+                          <th className={`${th} whitespace-nowrap px-2`}>Randevu maliyeti</th>
+                          <th className={`${th} whitespace-nowrap px-2`}>Satış</th>
+                          <th className={`${th} whitespace-nowrap px-2`}>Ciro</th>
+                          <th className={`${th} whitespace-nowrap px-2`}>ROAS</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {rows.map((c) => {
+                          const best = bestCpl != null && c.spend && c.applications && (c.spend as number) / c.applications === bestCpl;
+                          return (
+                            <tr key={c.key} className="border-t border-[#e6e8ea]">
+                              <td className="sticky left-0 z-10 min-w-[200px] max-w-[260px] break-words bg-white py-3 pr-3 font-semibold">{c.label}</td>
+                              <td className={td}>{c.spend ? money(c.spend) : "—"}</td>
+                              <td className={td}>{dash(c.profileVisits)}</td>
+                              <td className={td}>{dash(c.visits)}</td>
+                              <td className={td}>{maliyet(c.spend, c.visits)}</td>
+                              <td className={td}>{dash(c.stay15)}<span className="text-gray-400">{c.stay15 ? ` ${oran(c.stay15, c.visits)}` : ""}</span></td>
+                              <td className={td}>{dash(c.scrollEnd)}<span className="text-gray-400">{c.scrollEnd ? ` ${oran(c.scrollEnd, c.visits)}` : ""}</span></td>
+                              <td className={td}>{dash(c.cta)}</td>
+                              <td className={td}>{dash(c.formStart)}</td>
+                              <td className={`${td} font-semibold`}>{dash(c.applications)}</td>
+                              <td className={td}>{c.visits ? `${((c.applications / c.visits) * 100).toFixed(1)}%` : "—"}</td>
+                              <td className={`${td} ${best ? "font-bold text-green-600" : ""}`}>{maliyet(c.spend, c.applications)}</td>
+                              <td className={td}>{dash(c.booked)}</td>
+                              <td className={td}>{maliyet(c.spend, c.booked)}</td>
+                              <td className={td}>{dash(c.sales)}</td>
+                              <td className={td}>{c.revenue > 0 ? money(c.revenue) : "—"}</td>
+                              <td className={td}>{c.spend && c.revenue > 0 ? multiple(c.revenue / c.spend) : "—"}</td>
+                            </tr>
+                          );
+                        })}
+                        <tr className="border-t-2 border-[#0d204d] font-bold">
+                          <td className="sticky left-0 z-10 bg-white py-3 pr-3">Toplam</td>
+                          <td className={td}>{tot.spend ? money(tot.spend) : "—"}</td>
+                          <td className={td}>{dash(tot.profile)}</td>
+                          <td className={td}>{dash(tot.visits)}</td>
+                          <td className={td}>{maliyet(tot.spend, tot.visits)}</td>
+                          <td className={td}>{dash(tot.stay15)}<span className="font-normal text-gray-400">{tot.stay15 ? ` ${oran(tot.stay15, tot.visits)}` : ""}</span></td>
+                          <td className={td}>{dash(tot.scrollEnd)}<span className="font-normal text-gray-400">{tot.scrollEnd ? ` ${oran(tot.scrollEnd, tot.visits)}` : ""}</span></td>
+                          <td className={td}>{dash(tot.cta)}</td>
+                          <td className={td}>{dash(tot.formStart)}</td>
+                          <td className={td}>{dash(tot.applications)}</td>
+                          <td className={td}>{tot.visits ? `${((tot.applications / tot.visits) * 100).toFixed(1)}%` : "—"}</td>
+                          <td className={td}>{maliyet(tot.spend, tot.applications)}</td>
+                          <td className={td}>{dash(tot.booked)}</td>
+                          <td className={td}>{maliyet(tot.spend, tot.booked)}</td>
+                          <td className={td}>{dash(tot.sales)}</td>
+                          <td className={td}>{tot.revenue > 0 ? money(tot.revenue) : "—"}</td>
+                          <td className={td}>{tot.spend && tot.revenue > 0 ? multiple(tot.revenue / tot.spend) : "—"}</td>
+                        </tr>
+                      </tbody>
+                    </table>
+                  </div>
+                </section>
+              );
+            })()}
+
+            {data.creatives.length > 0 && (() => {
+              const rows = data.creatives;
               const cplOf = (c: (typeof rows)[number]) => (c.spend && c.applications ? c.spend / c.applications : null);
               const cpls = rows.map(cplOf).filter((v): v is number => v != null);
               const bestCpl = cpls.length ? Math.min(...cpls) : null;
               const maxSpend = Math.max(1, ...rows.map((c) => c.spend || 0));
               const ratio = (n: number, d: number) => (d ? Math.round((n / d) * 100) : 0);
               return (
-                <section className="mt-4 rounded-xl border border-[#e6e8ea] bg-white p-5">
-                  <h2 className="text-sm font-bold uppercase tracking-wide">Kreatif Kırılımı</h2>
+                <details className="mt-4 rounded-xl border border-[#e6e8ea] bg-white p-5">
+                  <summary className="cursor-pointer text-sm font-bold uppercase tracking-wide">Kreatif Kırılımı — Kart görünümü</summary>
                   <p className="mt-1 text-xs text-gray-400">
                     Her kart bir reklam (ilk dokunuştaki reklam adı). Çubuklar o reklamın ziyaretçilerinin hangi adımda kaldığını gösterir. Yeşil rozet: en ucuz başvuru.
                   </p>
@@ -486,7 +592,7 @@ export function PanelView({
                       );
                     })}
                   </div>
-                </section>
+                </details>
               );
             })()}
 
