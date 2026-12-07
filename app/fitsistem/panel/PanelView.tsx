@@ -340,6 +340,13 @@ export function PanelView({
             </div>
             {/* Dönüşüm oranları & süreler */}
             <div className="mb-6 grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-5">
+              {data.kpi.profileVisits > 0 && (
+                <Kpi
+                  label="IG profil ziyareti"
+                  value={String(data.kpi.profileVisits)}
+                  sub={`${money(data.kpi.profileVisitCost)} / ziyaret · ${data.kpi.igFollows} takip`}
+                />
+              )}
               <Kpi
                 label="Satış dönüşüm"
                 value={pct(data.kpi.salesConversionRate)}
@@ -385,11 +392,12 @@ export function PanelView({
                   İlk dokunuştaki reklam adı (utm_content). Yüzdeler o kreatifin ziyaretine göre.
                 </p>
                 <div className="mt-4 overflow-x-auto">
-                  <table className="w-full min-w-[1180px] text-left text-sm">
+                  <table className="w-full min-w-[1280px] text-left text-sm">
                     <thead className="text-xs uppercase tracking-wide text-gray-400">
                       <tr>
                         <th className="pb-2">Kreatif</th>
                         <th className="pb-2 text-right">Harcama</th>
+                        <th className="pb-2 text-right">Profil ziyareti</th>
                         <th className="pb-2 text-right">Ziyaret</th>
                         <th className="pb-2 text-right">15 sn+</th>
                         <th className="pb-2 text-right">Sona indi</th>
@@ -412,6 +420,7 @@ export function PanelView({
                           <tr key={c.key} className="border-t border-[#e6e8ea]">
                             <td className="py-3 font-semibold">{c.label}</td>
                             <td className="py-3 text-right tabular-nums">{c.spend ? money(c.spend) : "—"}</td>
+                            <td className="py-3 text-right tabular-nums">{c.profileVisits || "—"}</td>
                             <td className="py-3 text-right tabular-nums">{c.visits}</td>
                             <td className="py-3 text-right tabular-nums">{c.stay15}<span className="text-gray-400">{oran(c.stay15)}</span></td>
                             <td className="py-3 text-right tabular-nums">{c.scrollEnd}<span className="text-gray-400">{oran(c.scrollEnd)}</span></td>

@@ -102,6 +102,7 @@ export type CreativeRow = {
   revenue: number;
   /** ad_daily'den (Meta raporu). Harcama yoksa null. */
   spend: number | null;
+  profileVisits: number;
 };
 
 export type AnswerBreakdown = {
@@ -172,6 +173,10 @@ export type VslPanelData = {
     formStarts: number;
     formStartRate: number | null;
     formStartCost: number | null;
+    /** Meta raporundan (ad_daily): reklamdan Instagram profiline gelenler. */
+    profileVisits: number;
+    igFollows: number;
+    profileVisitCost: number | null;
   };
   /** Önceki EŞİT UZUNLUKTA dönem (16 Eyl 2026 — Mert panelinden taşındı):
    *  rakamın iyi mi kötü mü olduğu ancak kıyasla anlaşılır. Hesap hafif tutuldu
@@ -996,6 +1001,9 @@ export async function getVslPanelData(
       formStarts: 0,
       formStartRate: null,
       formStartCost: null,
+      profileVisits: 0,
+      igFollows: 0,
+      profileVisitCost: null,
     },
     prev: null,
     funnel: [],
@@ -1490,7 +1498,7 @@ export async function getVslPanelData(
     const creativeRow = (key: string): CreativeRow => {
       let row = creativeMap.get(key);
       if (!row) {
-        row = { key, label: creativeLabel(key), visits: 0, stay15: 0, scrollEnd: 0, cta: 0, formStart: 0, applications: 0, booked: 0, sales: 0, revenue: 0, spend: null };
+        row = { key, label: creativeLabel(key), visits: 0, stay15: 0, scrollEnd: 0, cta: 0, formStart: 0, applications: 0, booked: 0, sales: 0, revenue: 0, spend: null, profileVisits: 0 };
         creativeMap.set(key, row);
       }
       return row;
@@ -1520,34 +1528,40 @@ export async function getVslPanelData(
     }
     // Kreatif harcaması: ad_daily (Meta raporu). Ad adı sonundaki " v2" gibi ekler atılarak
     // utm_content adıyla eşlenir ("Macfit v2" ↔ "Macfit").
+    let profileVisitsTotal = 0;
+    let igFollowsTotal = 0;
     const normAd = (v: string) => v.toLowerCase().replace(/\s+v\d+\s*$/, "").replace(/\s+/g, " ").trim();
     try {
       const { data: adRows } = await supabaseAdmin
         .from("ad_daily")
-        .select("creative,spend,funnel")
+        .select("creative,spend,funnel,profile_visits,ig_follows")
         .eq("funnel", funnelKey)
         .gte("date", r.startDate)
         .lte("date", r.endDate);
-      const adSpend = new Map<string, { label: string; spend: number }>();
-      for (const a of (adRows || []) as { creative: string | null; spend: number | string }[]) {
+      const adSpend = new Map<string, { label: string; spend: number; pv: number }>();
+      for (const a of (adRows || []) as { creative: string | null; spend: number | string; profile_visits?: number | string | null; ig_follows?: number | string | null }[]) {
+        profileVisitsTotal += Number(a.profile_visits) || 0;
+        igFollowsTotal += Number(a.ig_follows) || 0;
         const label = (a.creative || "").trim();
         if (!label) continue;
         const k = normAd(label);
-        const cur = adSpend.get(k) || { label, spend: 0 };
+        const cur = adSpend.get(k) || { label, spend: 0, pv: 0 };
         cur.spend += Number(a.spend) || 0;
+        cur.pv += Number(a.profile_visits) || 0;
         adSpend.set(k, cur);
       }
       for (const [k, v] of adSpend) {
         const hit = [...creativeMap.values()].find((c) => c.key.startsWith("meta:") && normAd(c.label) === k);
         const row = hit || creativeRow(`meta:${v.label}`);
         row.spend = (row.spend || 0) + v.spend;
+        row.profileVisits += v.pv;
       }
     } catch {
       /* harcama okunamazsa kreatif tablosu harcamasız gösterilir */
     }
 
     // Tek tük ziyaretli eski/yanlış etiketli kreatifler "Diğer" satırında toplanır.
-    const diger: CreativeRow = { key: "diger", label: "Diğer kreatifler (3'ten az ziyaret)", visits: 0, stay15: 0, scrollEnd: 0, cta: 0, formStart: 0, applications: 0, booked: 0, sales: 0, revenue: 0, spend: null };
+    const diger: CreativeRow = { key: "diger", label: "Diğer kreatifler (3'ten az ziyaret)", visits: 0, stay15: 0, scrollEnd: 0, cta: 0, formStart: 0, applications: 0, booked: 0, sales: 0, revenue: 0, spend: null, profileVisits: 0 };
     const anaKreatifler: CreativeRow[] = [];
     for (const c of creativeMap.values()) {
       if (c.visits + c.formStart + c.applications + c.booked + c.sales === 0 && !(c.spend && c.spend > 0)) continue;
@@ -1555,7 +1569,7 @@ export async function getVslPanelData(
         anaKreatifler.push(c);
         continue;
       }
-      for (const f of ["visits", "stay15", "scrollEnd", "cta", "formStart", "applications", "booked", "sales", "revenue"] as const) diger[f] += c[f];
+      for (const f of ["visits", "stay15", "scrollEnd", "cta", "formStart", "applications", "booked", "sales", "revenue", "profileVisits"] as const) diger[f] += c[f];
     }
     if (diger.visits + diger.formStart > 0) anaKreatifler.push(diger);
     const creatives = anaKreatifler
@@ -1699,6 +1713,9 @@ export async function getVslPanelData(
         formStarts: formStart,
         formStartRate: pct(formStart, visits),
         formStartCost: cost(spend, formStart),
+        profileVisits: profileVisitsTotal,
+        igFollows: igFollowsTotal,
+        profileVisitCost: cost(spend, profileVisitsTotal),
       },
       prev,
       funnel,
@@ -1734,6 +1751,6 @@ export const PANEL_RANGES: { key: PanelRange; label: string }[] = [
 ];
 
 /** Panel verisi 60 sn önbellekte tutulur (aralık + funnel + özel tarih anahtarın parçası). */
-export const getVslPanelDataCached = unstable_cache(getVslPanelData, ["vsl-panel-v4"], {
+export const getVslPanelDataCached = unstable_cache(getVslPanelData, ["vsl-panel-v5"], {
   revalidate: 60,
 });

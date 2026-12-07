@@ -7,7 +7,7 @@
  *   2) CSV (elle) : node scripts/ad-daily-import.mjs --csv veri.csv
  *
  * CSV başlıkları (sıra önemsiz, eksik kolonlar 0/null sayılır):
- *   date,funnel,campaign,adset,creative,spend,impressions,clicks,ctr,cpc,cpm,meta_leads,landing_views
+ *   date,funnel,campaign,adset,creative,spend,impressions,clicks,ctr,cpc,cpm,meta_leads,landing_views,profile_visits,ig_follows
  *
  * Idempotent: (date, funnel, adset, creative) benzersiz → aynı gün tekrar
  * çalıştırılırsa satır KOPYALANMAZ, üzerine yazılır. Gün içinde birden çok kez
@@ -123,6 +123,8 @@ function toRow(o, source) {
     cpm: num(o.cpm),
     meta_leads: int(o.meta_leads),
     landing_views: int(o.landing_views),
+    profile_visits: int(o.profile_visits),
+    ig_follows: int(o.ig_follows),
     source,
     updated_at: new Date().toISOString(),
   };
