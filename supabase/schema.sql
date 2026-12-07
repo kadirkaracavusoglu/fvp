@@ -100,7 +100,7 @@ create table if not exists ad_daily (
   source text not null default 'manual',       -- manual | meta_api
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now(),
-  constraint ad_daily_funnel_chk check (funnel in ('fitsistem', 'vaka-hande', 'vaka-analizi', 'macfit')),
+  constraint ad_daily_funnel_chk check (funnel in ('fitsistem', 'vaka-hande', 'vaka-analizi', 'macfit', 'fitsistem-mentorluk')),
   constraint ad_daily_source_chk check (source in ('manual', 'meta_api')),
   -- Aynı gün/funnel/adset/kreatif tek satır → içe aktarım tekrar çalışsa da
   -- veri KOPYALANMAZ, üzerine yazar (idempotent upsert).
