@@ -224,8 +224,7 @@ export function PanelView({
         ) : (
           <>
             <p className="mb-3 text-xs text-gray-400">
-              Önce para (harcama · ciro · verim), sonra huni ve dönüşüm
-              sırasıyla okunur.
+              Sonuç → huni → dönüşüm oranları → maliyetler → Instagram ve süreler.
             </p>
             {data.filteredBotVisits > 0 && (
               <p className="mb-3 text-xs text-amber-600">
@@ -234,152 +233,78 @@ export function PanelView({
                 görüntüleme).
               </p>
             )}
-            {/* Para & verim — en üstte */}
-            <div className="mb-3 grid grid-cols-2 gap-3 md:grid-cols-4">
-              <Kpi label="Harcama" value={money(data.kpi.spend)} sub="günlük (Supabase)" />
-              <Kpi label="Ciro" value={money(data.kpi.revenue)} sub="GHL won" cur={data.kpi.revenue} prev={data.prev?.revenue} />
-              <Kpi
-                label="ROAS"
-                value={multiple(data.kpi.roas)}
-                sub="ciro ÷ harcama"
-              />
-              <Kpi
-                label="CPA"
-                value={money(data.kpi.cpa)}
-                sub="harcama ÷ satış"
-              />
+            {/* 1 · Sonuç (para) */}
+            <h3 className="mb-2 text-[11px] font-bold uppercase tracking-widest text-gray-400">Sonuç</h3>
+            <div className="mb-5 grid grid-cols-2 gap-3 md:grid-cols-4">
+              <Kpi label="Harcama" value={money(data.kpi.spend)} sub="reklam + profil trafiği" />
+              <Kpi label="Ciro" value={money(data.kpi.revenue)} sub="GHL kazanıldı" cur={data.kpi.revenue} prev={data.prev?.revenue} />
+              <Kpi label="ROAS" value={multiple(data.kpi.roas)} sub="ciro ÷ harcama" />
+              <Kpi label="Satış" value={String(data.kpi.sales)} cur={data.kpi.sales} prev={data.prev?.sales} sub="GHL kazanıldı" />
+            </div>
+
+            {/* 2 · Huni (adet, akış sırası) */}
+            <h3 className="mb-2 text-[11px] font-bold uppercase tracking-widest text-gray-400">Huni</h3>
+            <div className="mb-5 grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-5">
+              <Kpi label="Ziyaret" value={String(data.kpi.visits)} cur={data.kpi.visits} prev={data.prev?.visits} sub="sayfayı gördü" />
               {mentorluk ? (
-                <Kpi
-                  label="Form başlatma maliyeti"
-                  value={money(data.kpi.formStartCost)}
-                  sub="harcama ÷ forma giren"
-                />
+                <Kpi label="Forma giren" value={String(data.kpi.formStarts)} sub={`ziyaret → form ${pct(data.kpi.formStartRate)}`} />
               ) : (
-                <Kpi
-                  label="Opt-in maliyeti"
-                  value={money(data.kpi.optinCost)}
-                  sub="harcama ÷ opt-in"
-                />
+                <Kpi label="Opt-in" value={String(data.kpi.optins)} cur={data.kpi.optins} prev={data.prev?.optins} sub={`ziyaret → opt-in ${pct(data.kpi.optinRate)}`} />
               )}
+              <Kpi label="Lead" value={String(data.kpi.applications)} cur={data.kpi.applications} prev={data.prev?.applications} sub="başvuru formu" />
+              <Kpi label="Randevu" value={String(data.kpi.booked)} cur={data.kpi.booked} prev={data.prev?.booked} sub={`başvuru → randevu ${pct(data.kpi.bookedRate)}`} />
               <Kpi
-                label="CPL"
-                value={money(data.kpi.leadCost)}
-                sub="harcama ÷ lead"
-              />
-              <Kpi
-                label="Randevu maliyeti"
-                value={money(data.kpi.appointmentCost)}
-                sub="harcama ÷ randevu"
-              />
-              <Kpi
-                label="Görüşme maliyeti"
-                value={money(data.kpi.meetingCost)}
-                sub="harcama ÷ gerçekleşen görüşme"
+                label="Görüşülen"
+                value={String(data.kpi.meetingsShowed)}
+                sub={`${data.kpi.meetingsNoShow} gelmedi · ${data.kpi.meetingsUpcoming} bekliyor${data.kpi.meetingsUnmarked ? ` · ${data.kpi.meetingsUnmarked} işaretlenmedi` : ""}`}
               />
             </div>
-            {/* Huni — adetler */}
-            <div className="mb-3 grid grid-cols-2 gap-3 md:grid-cols-4">
-              <Kpi
-                label="Ziyaret"
-                value={String(data.kpi.visits)}
-                cur={data.kpi.visits}
-                prev={data.prev?.visits}
-                sub="VSL sayfasını gördü"
-              />
-              {mentorluk ? (
-                <Kpi
-                  label="Forma giren"
-                  value={String(data.kpi.formStarts)}
-                  sub={`ziyaret → form ${pct(data.kpi.formStartRate)}`}
-                />
-              ) : (
-                <Kpi
-                  label="Opt-in"
-                  value={String(data.kpi.optins)}
-                  cur={data.kpi.optins}
-                  prev={data.prev?.optins}
-                  sub={`ziyaret → opt-in ${pct(data.kpi.optinRate)}`}
-                />
-              )}
-              <Kpi
-                label="Conv. page %"
-                value={pct(data.kpi.visitToApplicationRate)}
-                sub="ziyaret → başvuru"
-              />
-              <Kpi
-                label="Lead"
-                value={String(data.kpi.applications)}
-                cur={data.kpi.applications}
-                prev={data.prev?.applications}
-                sub="başvuru formu"
-              />
-              <Kpi
-                label="Randevu"
-                value={String(data.kpi.booked)}
-                cur={data.kpi.booked}
-                prev={data.prev?.booked}
-                sub={`başvuru → randevu ${pct(data.kpi.bookedRate)}`}
-              />
-              <Kpi
-                label="Ulaşılma oranı"
-                value={pct(data.kpi.reachRate)}
-                sub={`${data.kpi.reached}/${data.kpi.applications} lead`}
-              />
-              <Kpi
-                label="Satış"
-                value={String(data.kpi.sales)}
-                cur={data.kpi.sales}
-                prev={data.prev?.sales}
-                sub="GHL won sinyali"
-              />
-              <Kpi
-                label="Görüşme katılımı"
-                value={pct(data.kpi.attendanceRate)}
-                sub={`${data.kpi.meetingsShowed} görüşüldü · ${data.kpi.meetingsNoShow} gelmedi · ${data.kpi.meetingsUpcoming} bekliyor${data.kpi.meetingsUnmarked ? ` · ${data.kpi.meetingsUnmarked} işaretlenmedi` : ""}`}
-              />
+
+            {/* 3 · Dönüşüm oranları */}
+            <h3 className="mb-2 text-[11px] font-bold uppercase tracking-widest text-gray-400">Dönüşüm oranları</h3>
+            <div className="mb-5 grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-5">
+              <Kpi label="Conv. page %" value={pct(data.kpi.visitToApplicationRate)} sub="ziyaret → başvuru" />
+              <Kpi label="Ulaşılma oranı" value={pct(data.kpi.reachRate)} sub={`${data.kpi.reached}/${data.kpi.applications} lead`} />
+              <Kpi label="Görüşme katılımı" value={pct(data.kpi.attendanceRate)} sub="randevuya gelenler" />
+              <Kpi label="Close rate" value={pct(data.kpi.closeRate)} sub="görüşmeye katılan → satış" />
+              <Kpi label="Satış dönüşüm" value={pct(data.kpi.salesConversionRate)} sub="lead → satış" />
             </div>
-            {/* Dönüşüm oranları & süreler */}
-            <div className="mb-6 grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-5">
+
+            {/* 4 · Maliyetler */}
+            <h3 className="mb-2 text-[11px] font-bold uppercase tracking-widest text-gray-400">Maliyetler</h3>
+            <div className="mb-5 grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-6">
+              {mentorluk ? (
+                <Kpi label="Form başlatma" value={money(data.kpi.formStartCost)} sub="harcama ÷ forma giren" />
+              ) : (
+                <Kpi label="Opt-in maliyeti" value={money(data.kpi.optinCost)} sub="harcama ÷ opt-in" />
+              )}
+              <Kpi label="CPL" value={money(data.kpi.leadCost)} sub="harcama ÷ lead" />
+              <Kpi label="Randevu" value={money(data.kpi.appointmentCost)} sub="harcama ÷ randevu" />
+              <Kpi label="Görüşme" value={money(data.kpi.meetingCost)} sub="harcama ÷ görüşülen" />
+              <Kpi label="CPA" value={money(data.kpi.cpa)} sub="harcama ÷ satış" />
+              {data.kpi.igFollows > 0 && data.kpi.spend != null && (
+                <Kpi label="Takipçi" value={money(data.kpi.spend / data.kpi.igFollows)} sub="harcama ÷ takip" />
+              )}
+            </div>
+
+            {/* 5 · Instagram + süreler */}
+            <h3 className="mb-2 text-[11px] font-bold uppercase tracking-widest text-gray-400">Instagram ve süreler</h3>
+            <div className="mb-6 grid grid-cols-2 gap-3 md:grid-cols-4">
               {data.kpi.profileVisits > 0 && (
-                <Kpi
-                  label="IG profil ziyareti"
-                  value={String(data.kpi.profileVisits)}
-                  sub={`${money(data.kpi.profileVisitCost)} / ziyaret`}
-                />
+                <Kpi label="Profil ziyareti" value={String(data.kpi.profileVisits)} sub={`${money(data.kpi.profileVisitCost)} / ziyaret`} />
               )}
-              {data.kpi.igFollows > 0 && data.kpi.spend != null && (
-                <Kpi
-                  label="IG takip"
-                  value={String(data.kpi.igFollows)}
-                  sub="reklamdan gelen yeni takipçi"
-                />
+              {data.kpi.igFollows > 0 && (
+                <Kpi label="Yeni takip" value={String(data.kpi.igFollows)} sub="reklamdan gelen" />
               )}
-              {data.kpi.igFollows > 0 && data.kpi.spend != null && (
-                <Kpi
-                  label="Takipçi maliyeti"
-                  value={money(data.kpi.spend / data.kpi.igFollows)}
-                  sub="toplam harcama ÷ takip"
-                />
-              )}
-              <Kpi
-                label="Satış dönüşüm"
-                value={pct(data.kpi.salesConversionRate)}
-                sub="lead → satış"
-              />
-              <Kpi
-                label="Close rate"
-                value={pct(data.kpi.closeRate)}
-                sub="görüşmeye katılan → satış"
-              />
               <Kpi
                 label="Lead satış medyanı"
                 value={durationMinutes(data.kpi.leadToSaleMinutes)}
                 sub={`CRM'e eklenen kişi ortalama bu sürede satın alıyor · ${data.kpi.leadToSaleMeasured} satış`}
               />
               <Kpi
-                label="Randevu → görüşme süresi"
+                label="Randevu → görüşme"
                 value={durationMinutes(data.kpi.bookingToMeetingMinutes)}
-                sub={`${data.kpi.bookingToMeetingMeasured} ölçüm · ort. ${durationMinutes(data.kpi.bookingToMeetingAvgMinutes)}`}
+                sub={`${data.kpi.bookingToMeetingMeasured} ölçüm`}
               />
             </div>
 
