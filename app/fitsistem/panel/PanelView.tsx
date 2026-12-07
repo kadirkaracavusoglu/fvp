@@ -6,7 +6,6 @@ import {
   type VslPanelData,
 } from "@/lib/vsl-panel";
 import { CreativeTable } from "./CreativeTable";
-import { StatusStrip, ChecksPanel, DailyTrend } from "./PanelExtras";
 
 function fmtDate(value: string) {
   return new Date(value).toLocaleString("tr-TR", {
@@ -225,19 +224,6 @@ export function PanelView({
           </div>
         ) : (
           <>
-            <StatusStrip
-              start={data.startDate}
-              end={data.endDate}
-              spend={data.kpi.spend}
-              revenue={data.kpi.revenue}
-              roas={data.kpi.roas}
-              cpl={data.kpi.leadCost}
-              apps={data.kpi.applications}
-              booked={data.kpi.booked}
-              sales={data.kpi.sales}
-            />
-            <ChecksPanel checks={data.checks} />
-            <DailyTrend daily={data.daily} />
             {data.filteredBotVisits > 0 && (
               <p className="mb-3 text-xs text-amber-600">
                 {data.filteredBotVisits} Meta inceleme/önizleme ziyareti

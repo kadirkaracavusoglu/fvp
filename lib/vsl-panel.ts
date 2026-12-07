@@ -1336,12 +1336,7 @@ export async function getVslPanelData(
       }
     }
     const daily = [...dailyMap.values()];
-    const checks = await buildChecks({
-      appts: funnelAppts,
-      leads,
-      startMs: new Date(r.startDate + "T00:00:00+03:00").getTime(),
-      endMs: new Date(r.endDate + "T23:59:59+03:00").getTime(),
-    }).catch(() => ({ todos: [], mismatches: [], ghlOk: false }) as PanelChecks);
+    const checks: PanelChecks = { todos: [], mismatches: [], ghlOk: false }; // arayüzden kaldırıldı (Kadir 8 Ara)
     // DM funnel randevuları (Kadir bildirir) siteden/GHL takviminden gelmez → ayrıca eklenir.
     const dmRandevuLeads = leads.filter((l) => l.form_type === "vsl_randevu" && l.source === "dm-manuel");
     const booked =
@@ -1919,6 +1914,6 @@ export const PANEL_RANGES: { key: PanelRange; label: string }[] = [
 ];
 
 /** Panel verisi 60 sn önbellekte tutulur (aralık + funnel + özel tarih anahtarın parçası). */
-export const getVslPanelDataCached = unstable_cache(getVslPanelData, ["vsl-panel-v17"], {
+export const getVslPanelDataCached = unstable_cache(getVslPanelData, ["vsl-panel-v18"], {
   revalidate: 60,
 });
