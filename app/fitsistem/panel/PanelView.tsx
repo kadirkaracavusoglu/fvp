@@ -73,7 +73,7 @@ function Kpi({
         {label}
       </div>
       <div className="mt-1 flex items-baseline gap-2">
-        <span className="text-2xl font-black tabular-nums text-[#0d204d] sm:text-3xl">{value}</span>
+        <span className="text-xl font-semibold tabular-nums tracking-tight text-[#0d204d] sm:text-2xl">{value}</span>
         {cur != null && <Delta cur={cur} prev={prev} />}
       </div>
       {sub && <div className="mt-1 break-words text-xs leading-snug text-gray-400">{sub}</div>}
