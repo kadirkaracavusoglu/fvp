@@ -64,7 +64,36 @@ export type QualityQuestion = {
   options: string[];
   rows: { key: string; label: string; total: number; counts: number[] }[];
 };
-export type LeadQuality = { ghlOk: boolean; rows: QualityRow[]; questions: QualityQuestion[] };
+export type QualityPerson = {
+  adKey: string;
+  group: StageGroup;
+  stage: string;
+  /** Başvurudan randevu alana kadar geçen süre (dk); randevu yoksa null */
+  toBookingMin: number | null;
+  /** geldi | gelmedi | bekliyor | isaretsiz | iptal | yok */
+  appt: string;
+  lostReason: string | null;
+  lost: boolean;
+  createdDate: string;
+  /** Başvuru saati (TR, 0-23) */
+  createdHour: number;
+};
+export type FatigueAd = {
+  key: string;
+  label: string;
+  days: { date: string; spend: number; impressions: number; clicks: number; apps: number }[];
+};
+export type LeadQuality = {
+  ghlOk: boolean;
+  rows: QualityRow[];
+  questions: QualityQuestion[];
+  people: QualityPerson[];
+  fatigue: FatigueAd[];
+  /** Demografi (Meta kırılımı); veri yoksa null */
+  demo: DemoData | null;
+};
+export type DemoCell = { label: string; spend: number; impressions: number; clicks: number; leads: number };
+export type DemoData = { asOf: string; period: string; age: DemoCell[]; gender: DemoCell[]; ageGender: DemoCell[] };
 
 export type CheckItem = { text: string; detail: string };
 export type PanelChecks = {
@@ -834,6 +863,8 @@ async function buildLeadQuality(opts: {
   leads: LeadRow[];
   creatives: CreativeRow[];
   sorular: typeof MENTORLUK_SORULARI;
+  appts: GhlBooking[];
+  adRows: { date?: string | null; creative: string | null; spend: number | string; impressions?: number | string | null; clicks?: number | string | null }[];
 }): Promise<LeadQuality> {
   const opps = await getPanelOpportunities();
   const norm = (v: string) => (v || "").toLocaleLowerCase("tr").trim().replace(/\s+/g, " ");
@@ -904,9 +935,80 @@ async function buildLeadQuality(opts: {
     }
   }
 
+  const people: QualityPerson[] = [];
+  const apptByContact = new Map<string, GhlBooking>();
+  for (const a of opts.appts) if (a.contactId && a.status !== "cancelled" && !apptByContact.has(a.contactId)) apptByContact.set(a.contactId, a);
+  const cancelledByContact = new Set(opts.appts.filter((a) => a.status === "cancelled").map((a) => a.contactId));
+  const nowMs = Date.now();
+  const trDate = (ms: number) => new Date(ms).toLocaleDateString("sv-SE", { timeZone: "Europe/Istanbul" });
+  const leadsPerDay = new Map<string, Map<string, number>>(); // adKey -> date -> sayı
+  const seen2 = new Set<string>();
+  for (const l of opts.leads) {
+    if (l.form_type !== "vsl_basvuru") continue;
+    const idKey = (l.email || "").toLowerCase() || digits(l.phone || "");
+    if (idKey && seen2.has(idKey)) continue;
+    if (idKey) seen2.add(idKey);
+    const ck = creativeKey(l.attribution);
+    if (!ck.startsWith("meta:")) continue;
+    const row = byAd.get(normAd(creativeLabel(ck))) || diger;
+    if (!row) continue;
+    const createdMs = new Date(l.created_at).getTime();
+    const opp = (l.email && oppByEmail.get(l.email.toLowerCase())) || oppByPhone.get(digits(l.phone || ""));
+    let g: StageGroup = "none";
+    if (opp) g = opp.status === "won" ? "won" : STAGE_GROUP[opp.stage] || "waiting";
+    const ap = opp?.contactId ? apptByContact.get(opp.contactId) : undefined;
+    let appt = "yok";
+    if (ap) appt = ap.status === "showed" ? "geldi" : ap.status === "noshow" ? "gelmedi" : ap.startMs != null && ap.startMs > nowMs ? "bekliyor" : "isaretsiz";
+    else if (opp?.contactId && cancelledByContact.has(opp.contactId)) appt = "iptal";
+    const toBooking = ap && Number.isFinite(createdMs) && ap.bookedMs >= createdMs ? Math.round((ap.bookedMs - createdMs) / 60000) : null;
+    people.push({
+      adKey: row.key,
+      group: g,
+      stage: opp?.stage || "CRM'de yok",
+      toBookingMin: toBooking,
+      appt,
+      lostReason: opp?.lostReason || null,
+      lost: opp?.status === "lost" || opp?.stage === "Kaybedildi" || opp?.stage === "İlgisiz",
+      createdDate: Number.isFinite(createdMs) ? trDate(createdMs) : "",
+      createdHour: Number.isFinite(createdMs) ? Number(new Date(createdMs).toLocaleString("en-GB", { hour: "2-digit", hour12: false, timeZone: "Europe/Istanbul" })) % 24 : 0,
+    });
+    if (Number.isFinite(createdMs)) {
+      let m = leadsPerDay.get(row.key);
+      if (!m) leadsPerDay.set(row.key, (m = new Map()));
+      m.set(trDate(createdMs), (m.get(trDate(createdMs)) || 0) + 1);
+    }
+  }
+  // Yorgunluk: reklam başına günlük harcama/gösterim/tık/başvuru
+  const fat = new Map<string, FatigueAd>();
+  const fatDays = new Map<string, Map<string, { spend: number; impressions: number; clicks: number }>>();
+  for (const a of opts.adRows) {
+    const label = (a.creative || "").trim();
+    if (!label || !a.date) continue;
+    const row = byAd.get(normAd(label));
+    if (!row) continue;
+    if (!fat.has(row.key)) fat.set(row.key, { key: row.key, label: row.label, days: [] });
+    let m = fatDays.get(row.key);
+    if (!m) fatDays.set(row.key, (m = new Map()));
+    const d = String(a.date).slice(0, 10);
+    const c = m.get(d) || { spend: 0, impressions: 0, clicks: 0 };
+    c.spend += Number(a.spend) || 0;
+    c.impressions += Number(a.impressions) || 0;
+    c.clicks += Number(a.clicks) || 0;
+    m.set(d, c);
+  }
+  for (const [k, f] of fat) {
+    const m = fatDays.get(k)!;
+    f.days = [...m.entries()]
+      .sort((a, b) => a[0].localeCompare(b[0]))
+      .map(([date, v]) => ({ date, ...v, apps: leadsPerDay.get(k)?.get(date) || 0 }));
+  }
+
   const qrows = [...rows.values()].sort((a, b) => Number(a.key === "diger") - Number(b.key === "diger") || (b.spend || 0) - (a.spend || 0));
   return {
     ghlOk: Boolean(opps),
+    people,
+    fatigue: [...fat.values()].sort((a, b) => b.days.reduce((t, d) => t + d.spend, 0) - a.days.reduce((t, d) => t + d.spend, 0)),
+    demo: null,
     rows: qrows,
     questions: questions.map((qu) => ({
       key: qu.key,
@@ -1371,12 +1473,12 @@ export async function getVslPanelData(
 
     // Reklam satırları (ad_daily): kampanya bazında harcama + profil ziyareti.
     // "TRAFİK" kampanyası profil trafiği içindir → DM Funnel kanalının harcaması sayılır.
-    type AdRow = { date?: string | null; campaign: string | null; creative: string | null; spend: number | string; profile_visits?: number | string | null; ig_follows?: number | string | null };
+    type AdRow = { date?: string | null; impressions?: number | string | null; clicks?: number | string | null; campaign: string | null; creative: string | null; spend: number | string; profile_visits?: number | string | null; ig_follows?: number | string | null };
     let adRowsAll: AdRow[] = [];
     try {
       const { data } = await supabaseAdmin
         .from("ad_daily")
-        .select("date,campaign,creative,spend,profile_visits,ig_follows")
+        .select("date,campaign,creative,spend,impressions,clicks,profile_visits,ig_follows")
         .eq("funnel", funnelKey)
         .gte("date", r.startDate)
         .lte("date", r.endDate);
@@ -1856,7 +1958,7 @@ export async function getVslPanelData(
       .sort((a, b) => Number(a.key === "diger") - Number(b.key === "diger") || (b.spend || 0) - (a.spend || 0) || b.applications - a.applications || b.visits - a.visits);
 
     const leadQuality = isMentorluk
-      ? await buildLeadQuality({ leads, creatives, sorular: MENTORLUK_SORULARI }).catch(() => null)
+      ? await buildLeadQuality({ leads, creatives, sorular: MENTORLUK_SORULARI, appts: funnelAppts, adRows: adRowsAll.filter((x) => !trafikMi(x)) }).catch((e) => { console.error("leadQuality:", e instanceof Error ? e.stack : e); return null; })
       : null;
 
     const recentLeads = leads
@@ -2040,6 +2142,6 @@ export const PANEL_RANGES: { key: PanelRange; label: string }[] = [
 ];
 
 /** Panel verisi 60 sn önbellekte tutulur (aralık + funnel + özel tarih anahtarın parçası). */
-export const getVslPanelDataCached = unstable_cache(getVslPanelData, ["vsl-panel-v23"], {
+export const getVslPanelDataCached = unstable_cache(getVslPanelData, ["vsl-panel-v24"], {
   revalidate: 60,
 });

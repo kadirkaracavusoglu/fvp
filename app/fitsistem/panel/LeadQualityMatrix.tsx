@@ -2,9 +2,10 @@
 
 import { useState } from "react";
 import type { LeadQuality, QualityRow, StageGroup } from "@/lib/vsl-panel";
+import { differsFrom, wilson, costRange, pctTxt } from "@/lib/panel-stats";
+import { Explain, MIN_N, tl, pc, kisi } from "./MatrixShared";
+import { FatigueTab, AttendanceTab, SpeedTab, LossTab } from "./MatrixExtra";
 
-const tl = (v: number | null) => (v == null ? "—" : `${Math.round(v).toLocaleString("tr-TR")} TL`);
-const MIN_N = 5; // bu sayının altında yorum yapılmaz (az veri)
 
 const GROUPS: { key: StageGroup; label: string; hint: string; bar: string; chip: string }[] = [
   { key: "won", label: "Kazanıldı", hint: "satış oldu", bar: "bg-green-600", chip: "bg-green-100 text-green-700" },
@@ -33,10 +34,8 @@ function Legend() {
 }
 
 
-const pc = (n: number, d: number) => (d ? `%${Math.round((n / d) * 100)}` : "—");
 
 /** Veriden çıkan cümleler: sade, konuşma dilinde. Eşik uydurmaz; sayıyı ve ortalamayla kıyası anlatır, az veriyi söyler. */
-const kisi = (n: number) => `${n} kişi`;
 
 function adStory(r: QualityRow, refCost: number, refRate: number): string {
   const n = r.applications;
@@ -96,6 +95,11 @@ function crmInsights(rows: QualityRow[]): string[] {
   return out;
 }
 
+function ciTxt(k: number, n: number) {
+  const w = wilson(k, n);
+  return w ? `gerçek oran büyük ihtimalle ${pctTxt(w.lo)} ile ${pctTxt(w.hi)} arasında` : "";
+}
+
 function mapInsights(rows: QualityRow[]): string[] {
   const out: string[] = [];
   const pts = rows.filter((r) => r.key !== "diger" && cpl(r) != null);
@@ -106,36 +110,37 @@ function mapInsights(rows: QualityRow[]): string[] {
   const refCost = totSpend / totApps;
   const refRate = totQ / totApps;
   out.push(
-    `Nasıl okunur: ortalama bir başvuru ${tl(refCost)}'ye geliyor ve başvuranların ${pc(totQ, totApps)}'i kaliteli. Haritada sola gittikçe reklam ucuzluyor, yukarı çıktıkça kaliteli kişi oranı artıyor. En iyi yer sol üst köşe.`,
+    `Nasıl okunur: ortalama bir başvuru ${tl(refCost)}'ye geliyor ve başvuranların ${pc(totQ, totApps)}'i kaliteli. Haritada sola gittikçe reklam ucuzluyor, yukarı çıktıkça kaliteli kişi oranı artıyor. En iyi yer sol üst köşe. Bir reklamı "iyi" ya da "kötü" saymadan önce farkın tesadüf olup olmadığına bakıyorum: küçük sayılarda bir iki kişi oranı çok oynatır.`,
   );
-  // Harcama payı vs kaliteli lead payı
   const sifir = pts.filter((r) => r.qualified === 0 && (r.spend || 0) > 0);
   if (sifir.length && totSpend) {
     const sp = sifir.reduce((t, r) => t + (r.spend || 0), 0);
     out.push(
-      `Para nereye gitti: toplam harcamanın ${pc(sp, totSpend)}'i (${tl(sp)}) şu ana kadar hiç kaliteli kişi getirmeyen reklamlara gitti: ${sifir.map((r) => r.label).join(", ")}. ${sifir.some((r) => r.applications < MIN_N) ? "Bazılarında başvuru az olduğu için bu net bir hüküm değil, yine de takip edin." : "Bu reklamlar masaya yatırılmalı."}`,
+      `Para nereye gitti: toplam harcamanın ${pc(sp, totSpend)}'i (${tl(sp)}) şu ana kadar hiç kaliteli kişi getirmeyen reklamlara gitti: ${sifir.map((r) => r.label).join(", ")}. ${sifir.some((r) => r.applications < MIN_N) ? "Bazılarında başvuru az; birkaç kişi daha sıcak çıkarsa tablo değişir, bu yüzden bunu hüküm değil uyarı sayın." : "Bu reklamlar masaya yatırılmalı."}`,
     );
   }
-  const enough = pts.filter((r) => r.applications >= MIN_N);
-  if (!enough.length) out.push(`Henüz hiçbir reklam ${MIN_N} başvuruya ulaşmadığı için bölgelere güvenmeyin. Balonlar yalnız yön gösteriyor.`);
+  if (!pts.some((r) => r.applications >= MIN_N)) out.push(`Henüz hiçbir reklam ${MIN_N} başvuruya ulaşmadığı için bölgelere güvenmeyin. Balonlar yalnız yön gösteriyor.`);
   for (const r of pts) {
     const c = cpl(r) as number;
-    const farkMaliyet = refCost ? Math.round(((c - refCost) / refCost) * 100) : 0;
-    const q = qrate(r) as number;
-    const farkKalite = refRate ? Math.round(((q - refRate) / refRate) * 100) : 0;
-    const few = r.applications < MIN_N;
-    const cheap = c <= refCost;
-    const good = q >= refRate;
-    const maliyetCumle = `Başvuru başı ${tl(c)}: ortalamadan %${Math.abs(farkMaliyet)} ${farkMaliyet <= 0 ? "ucuz" : "pahalı"}.`;
-    const kaliteCumle = r.qualified
-      ? `${r.applications} başvurunun ${r.qualified}'i kaliteli (${pc(r.qualified, r.applications)}), ortalamadan ${farkKalite >= 0 ? "iyi" : "zayıf"}.`
-      : `${r.applications} başvurunun hiçbiri kaliteli çıkmadı.`;
+    const cr = costRange(r.spend || 0, r.applications);
+    const kal = differsFrom(r.qualified, r.applications, refRate);
+    const maliyetFark = cr ? (refCost < cr.lo ? "pahalı" : refCost > cr.hi ? "ucuz" : "fark güvenilir değil") : "fark güvenilir değil";
+    const kaliteFark = kal === "higher" ? "iyi" : kal === "lower" ? "zayıf" : "fark güvenilir değil";
+    const cheapSure = maliyetFark === "ucuz";
+    const expSure = maliyetFark === "pahalı";
+    const goodSure = kaliteFark === "iyi";
+    const badSure = kaliteFark === "zayıf";
+    const maliyetCumle = `Başvuru başı ${tl(c)}${cr ? ` (olası aralık ${tl(cr.lo)}–${tl(cr.hi)})` : ""}: ortalamaya göre ${maliyetFark === "fark güvenilir değil" ? "belirgin bir fark yok" : maliyetFark === "ucuz" ? "belirgin şekilde ucuz" : "belirgin şekilde pahalı"}.`;
+    const kaliteCumle = `${r.applications} başvurudan ${r.qualified}'i kaliteli (${pc(r.qualified, r.applications)}; ${ciTxt(r.qualified, r.applications)}): ortalamaya göre ${kaliteFark === "fark güvenilir değil" ? "belirgin bir fark yok" : kaliteFark === "iyi" ? "güvenilir şekilde daha iyi" : "güvenilir şekilde daha zayıf"}.`;
     let ne: string;
-    if (few) ne = "Sayı az, bu yüzden şimdilik izleyin. Bir iki hafta daha veri birikince net konuşuruz.";
-    else if (cheap && good) ne = "En sağlıklı görünen bu. Bütçeyi bir miktar artırıp kalitenin bozulup bozulmadığına bakabilirsiniz.";
-    else if (!cheap && good) ne = "Kaliteli kişi getiriyor ama pahalı. Hemen kapatmayın; metin ya da hedef kitleyi sıkılaştırarak maliyeti düşürmeyi deneyin.";
-    else if (cheap && !good) ne = "Ucuz ama gelenler ortalamadan az kaliteli. Ucuz başvuru sizi yanıltmasın; formdaki fiyat sorusuna bakıp neden kalitesiz geldiğini anlayın.";
-    else ne = "Hem pahalı hem kalitesiz. Kapatmayı ya da baştan kurmayı düşünün, ama önce başka reklamlarla aynı dönemde mi çalıştığına bakın.";
+    if (!goodSure && !badSure && !cheapSure && !expSure) ne = "Ne iyi ne kötü diyebilecek kadar veri yok. Şimdi karar vermek yerine daha fazla başvuru birikmesini bekleyin.";
+    else if (goodSure && cheapSure) ne = "Hem ucuz hem kaliteli, ikisi de güvenilir. Bütçeyi kademeli artırıp kalitenin korunup korunmadığına bakın.";
+    else if (goodSure && expSure) ne = "Kaliteli ama pahalı. Hemen kapatmayın; metin ya da kitleyi sıkılaştırıp maliyeti düşürmeyi deneyin.";
+    else if (badSure && expSure) ne = "Hem pahalı hem zayıf, ikisi de güvenilir. Kapatmayı ya da baştan kurmayı değerlendirin.";
+    else if (badSure) ne = "Kalite ortalamadan güvenilir şekilde düşük. Fiyat sorusu ve CRM aşamalarına bakıp neden kalitesiz geldiğini anlayın.";
+    else if (goodSure) ne = "Kalite güvenilir şekilde iyi, maliyet için ayrı bir hüküm yok. İzlemeye devam edin.";
+    else if (cheapSure) ne = "Ucuz ama kalitesi için kesin bir şey diyemiyoruz. Ucuz başvuruya aldanmayın, kalite oturana kadar bekleyin.";
+    else ne = "Pahalı ama kalite için kesin bir şey diyemiyoruz. Veri biriksin, sonra karar verin.";
     out.push(`${r.label} — ${maliyetCumle} ${kaliteCumle} ${ne}`);
   }
   const cheapestQ = [...pts].filter((r) => cpql(r) != null).sort((a, b) => (cpql(a) as number) - (cpql(b) as number))[0];
@@ -164,32 +169,6 @@ function answerInsights(cur: { key: string; options: string[]; rows: { label: st
   return out;
 }
 
-function Explain({ title, lines, formula }: { title: string; lines: string[]; formula: string[] }) {
-  return (
-    <div className="mb-4 space-y-3">
-      {lines.length > 0 && (
-        <div className="rounded-xl border border-[#cfd8ec] bg-[#f4f7fd] p-4">
-          <p className="text-xs font-bold uppercase tracking-wide text-[#0d204d]">Yorum — {title}</p>
-          <ul className="mt-2 space-y-2.5 text-sm leading-relaxed text-[#0d204d]">
-            {lines.map((l, i) => (
-              <li key={i} className={`break-words ${i === 0 ? "rounded-lg bg-white px-3 py-2 font-medium" : ""}`}>{l}</li>
-            ))}
-          </ul>
-          <p className="mt-3 text-[11px] text-gray-500">Bu yorumlar sayfa her açıldığında güncel sayılardan kendiliğinden yazılır, elle girilmez. Karar sizindir; az veri varsa yorum da temkinli yazılır.</p>
-        </div>
-      )}
-      <details className="rounded-xl border border-[#e6e8ea] bg-white px-4 py-3">
-        <summary className="cursor-pointer text-xs font-bold uppercase tracking-wide text-gray-500">Nasıl hesaplandı?</summary>
-        <ul className="mt-2 list-disc space-y-1.5 pl-4 text-xs leading-snug text-gray-600">
-          {formula.map((f, i) => (
-            <li key={i} className="break-words">{f}</li>
-          ))}
-        </ul>
-      </details>
-    </div>
-  );
-}
-
 /* 1 · CRM karar matrisi */
 function CrmMatrix({ rows }: { rows: QualityRow[] }) {
   const total = rows.reduce(
@@ -208,6 +187,7 @@ function CrmMatrix({ rows }: { rows: QualityRow[] }) {
           "Kaliteli lead = Kazanıldı + Kapora + Düşünüyor. Kaliteli oran = kaliteli ÷ başvuru.",
           "Kaliteli lead maliyeti = reklamın harcaması ÷ kaliteli lead sayısı. Harcama Meta raporundan (ad_daily), reklam adı sürümsüz (v2 gibi ekler atılarak) eşleştirilir.",
           `${MIN_N}'ten az başvurusu olan reklam "az veri" sayılır; yorumlarda kesin hüküm kurulmaz.`,
+          "Parantezdeki aralık Wilson %95 güven aralığıdır: gerçek oran büyük ihtimalle bu aralıktadır. Aralık geniş = örnek küçük = sonuç oynak.",
         ]}
       />
       <Legend />
@@ -222,7 +202,7 @@ function CrmMatrix({ rows }: { rows: QualityRow[] }) {
                   <span>{r.applications} başvuru</span>
                   <span>
                     kaliteli <b className="text-[#0d204d]">{r.qualified}</b>
-                    {qrate(r) != null && ` (%${Math.round((qrate(r) as number) * 100)})`}
+                    {qrate(r) != null && ` (%${Math.round((qrate(r) as number) * 100)}${wilson(r.qualified, r.applications) ? `, aralık ${pctTxt((wilson(r.qualified, r.applications) as { lo: number }).lo)}–${pctTxt((wilson(r.qualified, r.applications) as { hi: number }).hi)}` : ""})`}
                   </span>
                   <span>
                     kaliteli lead maliyeti <b className="text-[#0d204d]">{tl(cpql(r))}</b>
@@ -308,6 +288,7 @@ export function CostQuality({ rows }: { rows: QualityRow[] }) {
           "Yatay eksen: başvuru maliyeti = reklamın harcaması ÷ başvuru sayısı. Sola doğru ucuz.",
           "Dikey eksen: kaliteli oran = (Kazanıldı + Kapora + Düşünüyor) ÷ başvuru. Yukarı doğru kaliteli.",
           `Kesikli çizgiler tüm reklamların ortalaması: başvuru başı ${tl(refCost)}, kaliteli oran %${Math.round(refRate * 100)}. Eşik uydurulmadı, ortalama referans alındı.`,
+          "Yorumlarda \"belirgin fark\" demek için kalite oranında Wilson %95 aralığının ortalamayı dışarıda bırakması, maliyette ise başvuru sayısının Poisson belirsizliği (±1,96·√n) ortalamayı dışarıda bırakması gerekir. Aksi halde \"fark güvenilir değil\" yazılır.",
           "Bölgeler: sol-üst Ölçekle (ortalamadan ucuz ve kaliteli) · sağ-üst Kaliteyi izle · sol-alt Hedefi düzelt · sağ-alt Kapatmayı değerlendir.",
           `Balon büyüklüğü harcama. Boş (kesikli) balon = ${MIN_N}'ten az başvuru, bölge işareti güvenilmez. Bölge adı yalnız işarettir, kapatma/ölçekleme kararı sizindir.`,
         ]}
@@ -489,6 +470,10 @@ const TABS = [
   { key: "crm", label: "CRM Karar Matrisi", sub: "reklam × sizin kararınız" },
   { key: "map", label: "Maliyet–Kalite Haritası", sub: "ucuz mu, kaliteli mi" },
   { key: "ans", label: "Cevap Matrisi", sub: "reklam × form cevabı" },
+  { key: "fat", label: "Kreatif Yorgunluğu", sub: "reklam yoruluyor mu" },
+  { key: "att", label: "Randevuya Katılım", sub: "reklam × geldi/gelmedi" },
+  { key: "spd", label: "Hızlı Geri Dönüş", sub: "hız × sonuç" },
+  { key: "loss", label: "Kayıp Matrisi", sub: "neden kaybediyoruz" },
 ] as const;
 
 export function LeadQualityMatrix({ data }: { data: LeadQuality }) {
@@ -501,7 +486,7 @@ export function LeadQualityMatrix({ data }: { data: LeadQuality }) {
         Ucuz başvuru iyi başvuru demek değildir. Burada her reklamın getirdiği kişilerin CRM&apos;de ne olduğuna bakılır.{" "}
         {!data.ghlOk && <b className="text-amber-600">GHL&apos;ye ulaşılamadı, CRM aşamaları eksik.</b>}
       </p>
-      <div className="mt-4 grid grid-cols-1 gap-2 sm:grid-cols-3">
+      <div className="mt-4 grid grid-cols-2 gap-2 lg:grid-cols-4">
         {TABS.map((t) => (
           <button
             key={t.key}
@@ -518,6 +503,10 @@ export function LeadQualityMatrix({ data }: { data: LeadQuality }) {
         {tab === "crm" && <CrmMatrix rows={data.rows} />}
         {tab === "map" && <CostQuality rows={data.rows} />}
         {tab === "ans" && <Answers q={data} />}
+        {tab === "fat" && <FatigueTab q={data} />}
+        {tab === "att" && <AttendanceTab q={data} />}
+        {tab === "spd" && <SpeedTab q={data} />}
+        {tab === "loss" && <LossTab q={data} />}
       </div>
     </section>
   );

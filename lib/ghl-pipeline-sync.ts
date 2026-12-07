@@ -38,6 +38,7 @@ type Opp = {
   lastStageChangeAt?: string;
   updatedAt?: string;
   createdAt?: string;
+  lostReasonId?: string;
   name?: string;
   contact?: { email?: string; phone?: string; name?: string };
 };
@@ -259,6 +260,8 @@ export async function syncGhlPipelineThrottled(): Promise<void> {
 /** Panel veri kontrolü için: koç pipeline fırsatları + aşama adları (salt okunur). */
 export type PanelOpp = {
   id: string;
+  contactId: string;
+  lostReason: string | null;
   name: string;
   stage: string;
   status: string;
@@ -272,9 +275,11 @@ export type PanelOpp = {
 export async function getPanelOpportunities(): Promise<PanelOpp[] | null> {
   if (!LOCATION_KEY) return null;
   try {
-    const [names, opps] = await Promise.all([stageNames(), coachOpportunities()]);
+    const [names, opps, lost] = await Promise.all([stageNames(), coachOpportunities(), lostReasonNames()]);
     return opps.map((o) => ({
       id: o.id,
+      contactId: o.contactId || "",
+      lostReason: o.lostReasonId ? lost.get(o.lostReasonId) || "Neden girilmiş (adı okunamadı)" : null,
       name: (o.contact?.name || o.name || "").trim(),
       stage: names.get(o.pipelineStageId || "") || "",
       status: o.status || "",
@@ -287,5 +292,16 @@ export async function getPanelOpportunities(): Promise<PanelOpp[] | null> {
   } catch (e) {
     console.error("panel opportunities:", e instanceof Error ? e.message : e);
     return null;
+  }
+}
+
+async function lostReasonNames(): Promise<Map<string, string>> {
+  try {
+    const res = await fetch(`${GHL_BASE}/opportunities/lost-reason?locationId=${LOCATION_ID}`, { headers: headers(), cache: "no-store" });
+    if (!res.ok) return new Map();
+    const data = (await res.json()) as { lostReasons?: { id?: string; _id?: string; name: string }[] };
+    return new Map((data.lostReasons || []).map((r) => [r.id || r._id || "", r.name.trim()]));
+  } catch {
+    return new Map();
   }
 }
