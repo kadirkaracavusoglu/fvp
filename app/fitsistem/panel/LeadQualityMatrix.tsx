@@ -496,7 +496,7 @@ export function LeadQualityMatrix({ data }: { data: LeadQuality }) {
   if (!data.rows.length) return null;
   return (
     <section className="mt-4 rounded-xl border border-[#e6e8ea] bg-white p-5">
-      <h2 className="text-sm font-bold uppercase tracking-wide">Kreatif × Lead Kalite Matrisi</h2>
+      <h2 className="text-sm font-bold uppercase tracking-wide">Reklam → Müşteri Haritası ve Matrisi</h2>
       <p className="mt-1 text-xs text-gray-400">
         Ucuz başvuru iyi başvuru demek değildir. Burada her reklamın getirdiği kişilerin CRM&apos;de ne olduğuna bakılır.{" "}
         {!data.ghlOk && <b className="text-amber-600">GHL&apos;ye ulaşılamadı, CRM aşamaları eksik.</b>}
