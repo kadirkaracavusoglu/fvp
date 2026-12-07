@@ -544,10 +544,11 @@ export function DemoTab({ q }: { q: LeadQuality }) {
   const [setName, setSetName] = useState<string>("all");
   if (!demo) return <p className="text-sm text-gray-400">Demografi verisi henüz yüklenmedi.</p>;
   const cells: DemoCell[] = setName === "all" ? demo.all[dim] : demo.sets.find((x) => x.name === setName)?.dims[dim] || [];
-  const tot = cells.reduce((t, c) => ({ spend: t.spend + c.spend, impressions: t.impressions + c.impressions, clicks: t.clicks + c.clicks, leads: t.leads + c.leads }), { spend: 0, impressions: 0, clicks: 0, leads: 0 });
+  const tot = cells.reduce((t, c) => ({ spend: t.spend + c.spend, impressions: t.impressions + c.impressions, clicks: t.clicks + c.clicks, leads: t.leads + c.leads, views: t.views + c.views }), { spend: 0, impressions: 0, clicks: 0, leads: 0, views: 0 });
   const refCtr = tot.impressions ? tot.clicks / tot.impressions : 0;
   const refCpl = tot.leads ? tot.spend / tot.leads : null;
   const hasLeads = tot.leads > 0;
+  const hasViews = tot.views > 0;
   const sorted = [...cells].sort((a, b) => b.spend - a.spend);
   const shown = dim === "region" ? sorted.slice(0, 10) : sorted;
   const hidden = sorted.length - shown.length;
@@ -563,7 +564,7 @@ export function DemoTab({ q }: { q: LeadQuality }) {
   lines.push(
     `Bu ekran, Meta'nın sunduğu ${dl.hint} kırılımını gösterir (${setName === "all" ? "tüm reklamlar" : setName}, ${demo.period.replace(" sonrası", "")} ve sonrası). Önemli: Meta kırılımı yalnız reklam tarafını bilir (harcama, tık, Meta'nın saydığı başvuru). Hangi yaşın ya da şehrin satışa dönüştüğünü bilemeyiz, çünkü başvuran kişinin yaşı ya da şehri CRM'e bağlı değil. Bu yüzden buradaki hüküm "kime ucuza ulaşıyoruz ve kim tıklıyor" ile sınırlıdır; "kim satın alıyor" sorusuna cevap vermez.`,
   );
-  if (!hasLeads) lines.push(`Bu kırılımda Meta başvuru sayısı vermiyor (özellikle bölge verisinde). O yüzden yalnız harcama ve tık oranına bakıyorum.`);
+  if (!hasLeads) lines.push(`Bu kırılımda Meta başvuru sayısı vermiyor (bölge verisinde böyle). Bunun yerine sayfa görüntüleme ve görüntüleme başı maliyete bakıyorum; bu bir başvuru değil, sayfaya gelen kişi sayısıdır, o yüzden "başvuru ucuz" diye okumayın.`);
   for (const { c, ctrDiff, cr, cheap } of info.slice(0, 8)) {
     const l = labelOf(dim, c.label);
     const parts: string[] = [`${tl(c.spend)} harcandı, ${c.impressions.toLocaleString("tr-TR")} gösterim`];
@@ -615,6 +616,8 @@ export function DemoTab({ q }: { q: LeadQuality }) {
               <th className={th}>Tık oranı</th>
               <th className={th}>Başvuru</th>
               <th className={th}>Başvuru başı</th>
+              {hasViews && <th className={th}>Sayfa görüntüleme</th>}
+              {hasViews && <th className={th}>Görüntüleme başı</th>}
             </tr>
           </thead>
           <tbody>
@@ -634,6 +637,8 @@ export function DemoTab({ q }: { q: LeadQuality }) {
                   {cr && c.leads >= MIN_N && <span className="ml-1 text-[10px] text-gray-400">({tl(cr.lo)}–{tl(cr.hi)})</span>}
                   {hasLeads && c.leads > 0 && c.leads < MIN_N && <span className="ml-1 text-[10px] text-amber-600">az veri</span>}
                 </td>
+                {hasViews && <td className={td}>{c.views || "—"}</td>}
+                {hasViews && <td className={td}>{c.views ? tl(c.spend / c.views) : "—"}</td>}
               </tr>
             ))}
           </tbody>

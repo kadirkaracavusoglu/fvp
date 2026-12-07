@@ -19,7 +19,7 @@ for (const f of files) {
   const [h, ...rows] = parse(fs.readFileSync(f, "utf8")).filter((r) => r.length > 3);
   const ix = (n) => h.findIndex((x) => x.startsWith(n));
   const iAd = (() => { const a = h.findIndex((x) => x === "Reklam Adı"); return a >= 0 ? a : ix("Reklam seti adı"); })(), iAge = h.indexOf("Yaş"), iG = h.indexOf("Cinsiyet"), iReg = h.indexOf("Bölge"), iPl = h.indexOf("Platform"), iAl = h.indexOf("Reklam Alanı");
-  const iS = ix("Harcanan Tutar"), iI = h.indexOf("Gösterim"), iC = h.indexOf("Bağlantı Tıklamaları"), iL = h.indexOf("Sonuçlar"), iD = h.indexOf("Rapor Başlangıcı");
+  const iS = ix("Harcanan Tutar"), iI = h.indexOf("Gösterim"), iC = h.indexOf("Bağlantı Tıklamaları"), iL = h.indexOf("Sonuçlar"), iV = h.indexOf("Yönlendirme Sayfası Görüntülemeleri"), iD = h.indexOf("Rapor Başlangıcı");
   const hasAge = iAge >= 0;
   for (const r of rows) {
     const dims = [];
@@ -29,8 +29,8 @@ for (const f of files) {
     else if (iPl >= 0) dims.push(["placement", `${r[iPl]} · ${r[iAl]}`]);
     for (const [dimension, value] of dims) {
       const k = [r[iD], funnel, r[iAd], r[iAd], dimension, value].join("|");
-      const o = agg.get(k) || { date: r[iD], funnel, campaign: r[iAd], creative: r[iAd], dimension, value, spend: 0, impressions: 0, clicks: 0, meta_leads: 0 };
-      o.spend += num(r[iS]); o.impressions += num(r[iI]); o.clicks += num(r[iC]); o.meta_leads += num(r[iL]); agg.set(k, o);
+      const o = agg.get(k) || { date: r[iD], funnel, campaign: r[iAd], creative: r[iAd], dimension, value, spend: 0, impressions: 0, clicks: 0, meta_leads: 0, landing_views: 0 };
+      o.spend += num(r[iS]); o.impressions += num(r[iI]); o.clicks += num(r[iC]); o.meta_leads += num(r[iL]); o.landing_views += iV >= 0 ? num(r[iV]) : 0; agg.set(k, o);
     }
   }
 }

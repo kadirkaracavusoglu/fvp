@@ -94,7 +94,7 @@ export type LeadQuality = {
   /** Demografi (Meta kırılımı); veri yoksa null */
   demo: DemoData | null;
 };
-export type DemoCell = { label: string; spend: number; impressions: number; clicks: number; leads: number };
+export type DemoCell = { label: string; spend: number; impressions: number; clicks: number; leads: number; views: number };
 export type DemoDim = "age" | "gender" | "placement" | "region";
 /** Meta kırılımı reklam seti düzeyinde. all = tüm setlerin toplamı. */
 export type DemoData = { period: string; all: Record<DemoDim, DemoCell[]>; sets: { name: string; dims: Record<DemoDim, DemoCell[]> }[] };
@@ -865,12 +865,13 @@ const STAGE_GROUP: Record<string, StageGroup> = {
 /** Kreatif × Lead Kalite: CRM aşaması (Kadir'in kararları) + form cevapları, reklam bazında. */
 async function loadDemo(): Promise<DemoData | null> {
   if (!supabaseAdmin) return null;
-  const { data } = await supabaseAdmin.from("ad_breakdown").select("date,campaign,dimension,value,spend,impressions,clicks,meta_leads").eq("funnel", "fitsistem-mentorluk").limit(5000);
+  const { data } = await supabaseAdmin.from("ad_breakdown").select("date,campaign,dimension,value,spend,impressions,clicks,meta_leads,landing_views").eq("funnel", "fitsistem-mentorluk").limit(5000);
   if (!data?.length) return null;
   const dims: DemoDim[] = ["age", "gender", "placement", "region"];
   const empty = () => ({ age: [], gender: [], placement: [], region: [] }) as Record<DemoDim, DemoCell[]>;
-  const add = (list: DemoCell[], label: string, r: { spend: number; impressions: number; clicks: number; meta_leads: number }) => {
-    const c = list.find((x) => x.label === label) || (list[list.push({ label, spend: 0, impressions: 0, clicks: 0, leads: 0 }) - 1]);
+  const add = (list: DemoCell[], label: string, r: { spend: number; impressions: number; clicks: number; meta_leads: number; landing_views?: number }) => {
+    const c = list.find((x) => x.label === label) || (list[list.push({ label, spend: 0, impressions: 0, clicks: 0, leads: 0, views: 0 }) - 1]);
+    c.views += r.landing_views || 0;
     c.spend += Number(r.spend) || 0; c.impressions += r.impressions || 0; c.clicks += r.clicks || 0; c.leads += r.meta_leads || 0;
   };
   const all = empty();
@@ -2171,6 +2172,6 @@ export const PANEL_RANGES: { key: PanelRange; label: string }[] = [
 ];
 
 /** Panel verisi 60 sn önbellekte tutulur (aralık + funnel + özel tarih anahtarın parçası). */
-export const getVslPanelDataCached = unstable_cache(getVslPanelData, ["vsl-panel-v29"], {
+export const getVslPanelDataCached = unstable_cache(getVslPanelData, ["vsl-panel-v30"], {
   revalidate: 60,
 });
