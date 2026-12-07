@@ -35,22 +35,57 @@ function Legend() {
 
 const pc = (n: number, d: number) => (d ? `%${Math.round((n / d) * 100)}` : "—");
 
-/** Veriden çıkan cümleler. Eşik uydurmaz; yalnız sayıları ve kıyası söyler, az veriyi belirtir. */
+/** Veriden çıkan cümleler: sade, konuşma dilinde. Eşik uydurmaz; sayıyı ve ortalamayla kıyası anlatır, az veriyi söyler. */
+const kisi = (n: number) => `${n} kişi`;
+
+function adStory(r: QualityRow, refCost: number, refRate: number): string {
+  const n = r.applications;
+  const c = cpl(r);
+  const parts: string[] = [];
+  parts.push(
+    `${kisi(n)} başvurdu${r.spend ? `, ${tl(r.spend)} harcandı` : ""}${c ? ` (başvuru başı ${tl(c)}${refCost ? (c < refCost * 0.85 ? ", ortalamadan ucuz" : c > refCost * 1.15 ? ", ortalamadan pahalı" : ", ortalama civarı") : ""})` : ""}.`,
+  );
+  const st = r.stages;
+  const bits: string[] = [];
+  if (st.won) bits.push(`${kisi(st.won)} satın aldı`);
+  if (st.hot) bits.push(`${kisi(st.hot)} sıcak (düşünüyor ya da kapora)`);
+  if (st.waiting) bits.push(`${kisi(st.waiting)} hâlâ sırada, sonuç belli değil`);
+  if (st.lost) bits.push(`${kisi(st.lost)} görüşüldü ama olmadı`);
+  if (st.cold) bits.push(`${kisi(st.cold)} ilgisiz çıktı ya da ulaşılamadı`);
+  if (st.none) bits.push(`${kisi(st.none)} CRM'de bulunamadı`);
+  if (bits.length) parts.push(bits.join(", ") + ".");
+  const few = n < MIN_N;
+  if (st.won) {
+    parts.push(`Yani bu reklamdan satış gelmiş. Harcamayı karşılayıp karşılamadığına ROAS satırından bakın.${few ? " Ama sayı az, tek satışla hüküm vermeyin." : ""}`);
+  } else if (st.hot) {
+    parts.push(`Henüz satış yok ama sıcak kişi getirmiş, görüşmelerin sonucunu bekleyin.`);
+  } else if (st.cold / Math.max(1, n) >= 0.5) {
+    parts.push(`Gelenlerin çoğu işe yaramadı. Reklam yanlış kitleyi çekiyor olabilir${few ? ", ama sadece birkaç kişi var, bir süre izleyin" : ", metni ve kitleyi gözden geçirmek mantıklı"}.`);
+  } else if (st.waiting / Math.max(1, n) >= 0.5) {
+    parts.push(`Çoğu daha karar aşamasına gelmedi. Bir iki gün sonra tekrar bakın, şimdi kötü ya da iyi demek erken.`);
+  } else if (refRate > 0 && r.qualified === 0) {
+    parts.push(`Şu ana kadar kaliteli kişi çıkmadı.${few ? " Ama sayı az." : ""}`);
+  }
+  return parts.join(" ");
+}
+
 function crmInsights(rows: QualityRow[]): string[] {
   const out: string[] = [];
   const apps = rows.reduce((t, r) => t + r.applications, 0);
   if (!apps) return out;
   const sum = (g: StageGroup) => rows.reduce((t, r) => t + r.stages[g], 0);
   const q = rows.reduce((t, r) => t + r.qualified, 0);
-  out.push(`${apps} başvurunun ${q}'i kaliteli (${pc(q, apps)}). ${sum("waiting")} kişi (${pc(sum("waiting"), apps)}) hâlâ bekleme aşamasında, yani sonuç tam netleşmedi.`);
-  const enough = rows.filter((r) => r.applications >= MIN_N);
-  if (!enough.length) out.push(`Hiçbir reklamda ${MIN_N} veya daha fazla başvuru yok. Reklamlar arası fark şimdilik tesadüf olabilir, kapatma/ölçekleme kararı için erken.`);
-  const bestQ = [...rows].filter((r) => r.qualified > 0).sort((a, b) => b.qualified - a.qualified)[0];
-  if (bestQ) out.push(`En çok kaliteli lead getiren: ${bestQ.label} (${bestQ.qualified} kişi${bestQ.applications < MIN_N ? ", az veri" : ""}).`);
-  const coldy = [...rows].filter((r) => r.applications >= 2 && r.stages.cold / r.applications >= 0.5);
-  for (const r of coldy) out.push(`${r.label}: ${r.applications} başvurunun ${r.stages.cold}'i İlgisiz/Ulaşılamadı. Reklam yanlış kitleyi çekiyor olabilir${r.applications < MIN_N ? " (az veri, izleyin)" : ""}.`);
+  const spend = rows.reduce((t, r) => t + (r.spend || 0), 0);
+  const refCost = apps ? spend / apps : 0;
+  const refRate = apps ? q / apps : 0;
+  const w = sum("waiting");
+  out.push(
+    `Kısaca: ${apps} kişi başvurdu, bunların ${q}'i kaliteli çıktı (yüz kişiden ${Math.round((q / apps) * 100)}'i). ${w} kişi (${pc(w, apps)}) hâlâ bekliyor, yani tablo bir iki gün içinde değişecek. Şimdi kesin hüküm vermek yerine eğilime bakın.`,
+  );
+  if (!rows.some((r) => r.applications >= MIN_N)) out.push(`Hiçbir reklamda ${MIN_N} başvuru bile yok. Reklamlar arasındaki farklar tesadüf olabilir, bu yüzden kapatma ya da bütçe artırma kararı için erken.`);
+  for (const r of rows) out.push(`${r.label} — ${adStory(r, refCost, refRate)}`);
   const none = sum("none");
-  if (none) out.push(`${none} başvuru CRM'de eşleşmedi (e-posta/telefon farkı). Bunlar kalite sayımına girmez.`);
+  if (none) out.push(`Not: ${kisi(none)} CRM'de bulunamadı (e-posta ya da telefon farklı yazılmış olabilir). Bunlar kalite sayımına girmedi.`);
   return out;
 }
 
@@ -63,17 +98,26 @@ function mapInsights(rows: QualityRow[]): string[] {
   if (!totApps) return out;
   const refCost = totSpend / totApps;
   const refRate = totQ / totApps;
+  out.push(
+    `Ortalamaya göre okuyoruz: bir başvuru ortalama ${tl(refCost)}'ye geliyor ve başvuranların ${pc(totQ, totApps)}'i kaliteli. Bir reklam bunlardan ucuzsa ve daha çok kaliteli kişi getiriyorsa iyi bölgede, değilse düzeltmek gerekir.`,
+  );
   const enough = pts.filter((r) => r.applications >= MIN_N);
-  if (!enough.length) out.push(`Bölge yorumu için en az ${MIN_N} başvurusu olan reklam yok. Haritayı şimdilik yön göstermek için okuyun.`);
+  if (!enough.length) out.push(`Henüz hiçbir reklam ${MIN_N} başvuruya ulaşmadığı için bölgelere güvenmeyin. Balonlar yalnız yön gösteriyor.`);
   for (const r of enough) {
     const cheap = (cpl(r) as number) <= refCost;
     const good = (qrate(r) as number) >= refRate;
-    const lab = cheap && good ? "ucuz ve ortalamadan kaliteli" : !cheap && good ? "pahalı ama ortalamadan kaliteli" : cheap && !good ? "ucuz ama ortalamadan az kaliteli" : "hem pahalı hem ortalamadan az kaliteli";
-    out.push(`${r.label}: ${lab} (başvuru başı ${tl(cpl(r))}, kaliteli oran ${pc(r.qualified, r.applications)}).`);
+    const lab =
+      cheap && good
+        ? "hem ortalamadan ucuz hem daha kaliteli. En sağlıklı görünen bu, bütçe artırmayı düşünebilirsiniz."
+        : !cheap && good
+          ? "pahalı ama gelen kişiler kaliteli. Maliyeti düşürebilirseniz çok iyi olur, hemen kapatmak için sebep yok."
+          : cheap && !good
+            ? "ucuz ama gelen kişiler ortalamadan az kaliteli. Ucuz diye sevinmeyin, kalitesiz kişi getiriyor olabilir."
+            : "hem pahalı hem kalitesiz çıkıyor. Kapatmayı ya da yeniden kurmayı değerlendirin.";
+    out.push(`${r.label}: ${lab}`);
   }
   const cheapestQ = [...pts].filter((r) => cpql(r) != null).sort((a, b) => (cpql(a) as number) - (cpql(b) as number))[0];
-  if (cheapestQ) out.push(`En ucuz kaliteli lead: ${cheapestQ.label}, ${tl(cpql(cheapestQ))}${cheapestQ.applications < MIN_N ? " (az veri)" : ""}.`);
-  out.push(`Ortalama: başvuru başı ${tl(refCost)}, kaliteli oran ${pc(totQ, totApps)}.`);
+  if (cheapestQ) out.push(`Kaliteli bir kişiyi en ucuza getiren: ${cheapestQ.label}, kişi başı ${tl(cpql(cheapestQ))}${cheapestQ.applications < MIN_N ? " (az veri, kesin değil)" : ""}.`);
   return out;
 }
 
@@ -83,11 +127,17 @@ function answerInsights(cur: { key: string; options: string[]; rows: { label: st
   if (!tot) return out;
   const sums = cur.options.map((_, i) => cur.rows.reduce((t, r) => t + r.counts[i], 0));
   const top = sums.indexOf(Math.max(...sums));
-  out.push(`En çok verilen cevap: "${cur.options[top]}" (${sums[top]} kişi, ${pc(sums[top], tot)}).`);
+  out.push(`Bu soruda en çok verilen cevap "${cur.options[top]}": ${kisi(sums[top])}, yani başvuranların ${pc(sums[top], tot)}'i.`);
   if (cur.key === "yatirim") {
+    out.push(`30.000 TL'yi doğrudan kabul edenler (Evet, hazırım) ${kisi(sums[0])}, yani ${pc(sums[0], tot)}. Geri kalanlar ya bütçe ayarlamak istiyor ya da önce görüşmede netleştirmek istiyor, fiyat itirazı görüşmeye kalıyor demek.`);
     const rdy = cur.rows.filter((r) => r.total >= 2).map((r) => ({ r, v: r.counts[0] / r.total })).sort((a, b) => b.v - a.v);
-    if (rdy.length) out.push(`"Evet, hazırım" oranı en yüksek: ${rdy[0].r.label} (${pc(rdy[0].r.counts[0], rdy[0].r.total)}, ${rdy[0].r.total} başvuruda${rdy[0].r.total < MIN_N ? ", az veri" : ""}). En düşük: ${rdy[rdy.length - 1].r.label} (${pc(rdy[rdy.length - 1].r.counts[0], rdy[rdy.length - 1].r.total)}).`);
-    out.push(`Fiyatı doğrudan kabul edenler: ${sums[0]} kişi (${pc(sums[0], tot)}). Çoğunluk "görüşmede netleştirmek" diyorsa fiyat itirazı görüşmeye taşınıyor demektir.`);
+    if (rdy.length > 1) {
+      const hi = rdy[0];
+      const lo = rdy[rdy.length - 1];
+      out.push(
+        `"Hazırım" diyen en çok ${hi.r.label} reklamında (${hi.r.total} başvurunun ${hi.r.counts[0]}'i). En az ${lo.r.label} reklamında (${lo.r.total} başvurunun ${lo.r.counts[0]}'i). ${hi.r.total < MIN_N || lo.r.total < MIN_N ? "Sayılar az olduğu için bu fark tesadüf olabilir." : "Fiyata hazır kitle getiren reklam budur, ona yaslanın."}`,
+      );
+    }
   }
   return out;
 }
@@ -98,12 +148,12 @@ function Explain({ title, lines, formula }: { title: string; lines: string[]; fo
       {lines.length > 0 && (
         <div className="rounded-xl border border-[#cfd8ec] bg-[#f4f7fd] p-4">
           <p className="text-xs font-bold uppercase tracking-wide text-[#0d204d]">Yorum — {title}</p>
-          <ul className="mt-2 list-disc space-y-1.5 pl-4 text-sm leading-snug text-[#0d204d]">
+          <ul className="mt-2 space-y-2.5 text-sm leading-relaxed text-[#0d204d]">
             {lines.map((l, i) => (
-              <li key={i} className="break-words">{l}</li>
+              <li key={i} className={`break-words ${i === 0 ? "rounded-lg bg-white px-3 py-2 font-medium" : ""}`}>{l}</li>
             ))}
           </ul>
-          <p className="mt-2 text-[11px] text-gray-500">Bu cümleler sayılardan otomatik üretilir. Yorum değil, sayıların okunuşudur; karar sizindir.</p>
+          <p className="mt-3 text-[11px] text-gray-500">Bu yorumlar sayfa her açıldığında güncel sayılardan kendiliğinden yazılır, elle girilmez. Karar sizindir; az veri varsa yorum da temkinli yazılır.</p>
         </div>
       )}
       <details className="rounded-xl border border-[#e6e8ea] bg-white px-4 py-3">
