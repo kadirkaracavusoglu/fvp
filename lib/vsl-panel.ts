@@ -761,6 +761,8 @@ function channelKey(attr?: Record<string, string> | null): string {
   // bu yüzden bedava bio trafiği "Meta reklam" olarak sayılıyordu.
   const paid = /paid|cpc|ppc|ads?$/.test(medium);
 
+  // DM funnel: koçlarla DM'den konuşulup CRM'e elle eklenen kişiler (utm_source=dm).
+  if (source === "dm") return "dm";
   if (/email|beehiiv|bulten|newsletter/.test(source) || /email/.test(medium))
     return "email";
   if (/google|youtube|yt/.test(source) || (a.gclid && paid)) return "google";
@@ -808,6 +810,7 @@ const CHANNEL_LABELS: Record<string, string> = {
   email: "E-posta",
   instagram: "Instagram organik (bio)",
   organik: "Organik / direkt",
+  dm: "DM Funnel",
 };
 
 function bump(
@@ -1731,6 +1734,6 @@ export const PANEL_RANGES: { key: PanelRange; label: string }[] = [
 ];
 
 /** Panel verisi 60 sn önbellekte tutulur (aralık + funnel + özel tarih anahtarın parçası). */
-export const getVslPanelDataCached = unstable_cache(getVslPanelData, ["vsl-panel-v3"], {
+export const getVslPanelDataCached = unstable_cache(getVslPanelData, ["vsl-panel-v4"], {
   revalidate: 60,
 });
