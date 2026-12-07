@@ -6,6 +6,7 @@ import {
   type VslPanelData,
 } from "@/lib/vsl-panel";
 import { CreativeTable } from "./CreativeTable";
+import { StatusStrip, ChecksPanel, DailyTrend } from "./PanelExtras";
 
 function fmtDate(value: string) {
   return new Date(value).toLocaleString("tr-TR", {
@@ -152,7 +153,7 @@ export function PanelView({
   return (
     <div className="min-h-screen bg-[#f4f6f9] px-5 py-8 text-[#0d204d]">
       <div className="mx-auto max-w-6xl">
-        <header className="mb-6 flex flex-wrap items-center justify-between gap-4">
+        <header className="sticky top-0 z-30 -mx-5 mb-5 flex flex-wrap items-center justify-between gap-3 border-b border-[#e6e8ea] bg-[#f4f6f9]/95 px-5 py-3 backdrop-blur">
           <div>
             <h1 className="text-2xl font-black text-[#0d204d]">
               Komuta Merkezi
@@ -162,12 +163,12 @@ export function PanelView({
               güncelleme {fmtDate(data.generatedAt)}
             </p>
           </div>
-          <div className="flex flex-wrap items-center gap-2">
+          <div className="flex w-full items-center gap-2 overflow-x-auto pb-1 md:w-auto md:flex-wrap md:overflow-visible md:pb-0">
             {PANEL_RANGES.map((r) => (
               <a
                 key={r.key}
                 href={`/fitsistem/panel?range=${r.key}&funnel=${funnel}`}
-                className={`rounded-full border px-3 py-2 text-xs font-semibold ${
+                className={`shrink-0 whitespace-nowrap rounded-full border px-3 py-2 text-xs font-semibold ${
                   active === r.key
                     ? "border-[#0d204d] bg-[#0d204d] text-white"
                     : "border-[#e6e8ea] bg-white text-gray-400 hover:text-[#0d204d]"
@@ -180,7 +181,7 @@ export function PanelView({
             <form
               method="get"
               action="/fitsistem/panel"
-              className="flex items-center gap-1"
+              className="flex shrink-0 items-center gap-1"
             >
               <input type="hidden" name="range" value="custom" />
               <input type="hidden" name="funnel" value={funnel} />
@@ -224,9 +225,19 @@ export function PanelView({
           </div>
         ) : (
           <>
-            <p className="mb-3 text-xs text-gray-400">
-              Sonuç → huni → dönüşüm oranları → maliyetler → Instagram ve süreler.
-            </p>
+            <StatusStrip
+              start={data.startDate}
+              end={data.endDate}
+              spend={data.kpi.spend}
+              revenue={data.kpi.revenue}
+              roas={data.kpi.roas}
+              cpl={data.kpi.leadCost}
+              apps={data.kpi.applications}
+              booked={data.kpi.booked}
+              sales={data.kpi.sales}
+            />
+            <ChecksPanel checks={data.checks} />
+            <DailyTrend daily={data.daily} />
             {data.filteredBotVisits > 0 && (
               <p className="mb-3 text-xs text-amber-600">
                 {data.filteredBotVisits} Meta inceleme/önizleme ziyareti
@@ -309,6 +320,11 @@ export function PanelView({
               />
             </div>
 
+            <details className="mb-4 rounded-xl border border-[#e6e8ea] bg-white/60 p-4">
+              <summary className="cursor-pointer text-sm font-bold uppercase tracking-wide">
+                Ayrıntılı huni, form, sayfa ilgisi ve video
+              </summary>
+              <div className="mt-4">
             <div className="mb-4 grid gap-4 lg:grid-cols-[1.25fr_1fr]">
               <FunnelCard title="Ana Huni" steps={data.funnel} />
               <FunnelCard title="Başvuru Formu (soru soru)" steps={data.form} />
@@ -317,6 +333,8 @@ export function PanelView({
               )}
               <FunnelCard title="Video Derinliği" steps={data.video} />
             </div>
+              </div>
+            </details>
 
             {data.creatives.length > 0 && <CreativeTable rows={data.creatives} />}
 

@@ -2,6 +2,7 @@ import { unstable_cache } from "next/cache";
 import { supabaseAdmin } from "@/lib/supabase";
 import { BASVURU_SORULARI, MENTORLUK_SORULARI } from "@/lib/funnel";
 import { getMetaSpend } from "@/lib/meta-insights";
+import { getPanelOpportunities, type PanelOpp } from "@/lib/ghl-pipeline-sync";
 import {
   getGhlBookings,
   getGhlContactIdentity,
@@ -43,6 +44,18 @@ type LeadRow = {
   cevaplar: Record<string, unknown> | null;
   attribution: Record<string, string> | null;
   created_at: string;
+};
+
+export type DailyPoint = { date: string; spend: number; applications: number; booked: number };
+
+export type CheckItem = { text: string; detail: string };
+export type PanelChecks = {
+  /** Panel kendisi bulur: bugün sizi bekleyen işler */
+  todos: { title: string; items: CheckItem[] }[];
+  /** Supabase ↔ GHL uyumsuzlukları */
+  mismatches: { title: string; items: CheckItem[] }[];
+  /** GHL'ye ulaşılamadıysa false: kontrol yapılamadı */
+  ghlOk: boolean;
 };
 
 export type FunnelStep = {
@@ -190,6 +203,8 @@ export type VslPanelData = {
   /** Sayfa ilgisi: kalış süresi + kaydırma derinliği (3 Ara 2026'dan itibaren ölçülüyor). */
   engagement: FunnelStep[];
   creatives: CreativeRow[];
+  checks: PanelChecks;
+  daily: DailyPoint[];
   channels: ChannelRow[];
   questionBreakdown: AnswerBreakdown[];
   recentLeads: RecentLead[];
@@ -698,6 +713,94 @@ async function bookingsForFunnel(
 }
 
 // Görüşme katılımı GHL randevu durumundan okunur (görüşmeyi yapan işaretler).
+const TAKIP_ASAMALARI = new Set(["1. Hatırlatma", "2. Hatırlatma", "3. Hatırlatma", "Düşünüyor", "Kapora", "Ulaşılamadı", "Randevu Almadı"]);
+
+function gunOnce(iso: string | null) {
+  if (!iso) return null;
+  const t = new Date(iso).getTime();
+  return Number.isFinite(t) ? Math.floor((Date.now() - t) / 86400000) : null;
+}
+
+function trTarih(ms: number) {
+  return new Date(ms).toLocaleString("tr-TR", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", timeZone: "Europe/Istanbul" });
+}
+
+/** Supabase ↔ GHL kontrolü: bekleyen işler + uyumsuzluklar. Hata olursa ghlOk=false. */
+async function buildChecks(opts: {
+  appts: GhlBooking[];
+  leads: LeadRow[];
+  startMs: number;
+  endMs: number;
+}): Promise<PanelChecks> {
+  const empty: PanelChecks = { todos: [], mismatches: [], ghlOk: false };
+  const opps = await getPanelOpportunities();
+  if (!opps) return empty;
+  const now = Date.now();
+  const norm = (v: string) => (v || "").toLocaleLowerCase("tr").trim().replace(/\s+/g, " ");
+  const digits = (v: string) => (v || "").replace(/\D/g, "").slice(-10);
+  const leadEmails = new Set(opts.leads.map((l) => norm(l.email || "")).filter(Boolean));
+  const leadPhones = new Set(opts.leads.map((l) => digits(l.phone || "")).filter((p) => p.length >= 10));
+  const leadFirst = new Set(opts.leads.map((l) => norm(l.first_name || "").split(" ")[0]).filter(Boolean));
+
+  const todos: PanelChecks["todos"] = [];
+  const mismatches: PanelChecks["mismatches"] = [];
+
+  const unmarked = opts.appts.filter((a) => a.status !== "showed" && a.status !== "noshow" && a.status !== "cancelled" && a.startMs != null && a.startMs < now);
+  if (unmarked.length) todos.push({ title: "Görüşmesi işaretlenmemiş (geldi / gelmedi seçilmeli)", items: unmarked.map((a) => ({ text: a.name || "—", detail: a.startMs ? trTarih(a.startMs) : "" })) });
+
+  const upcoming = opts.appts.filter((a) => a.status !== "cancelled" && a.startMs != null && a.startMs >= now).sort((a, b) => (a.startMs || 0) - (b.startMs || 0));
+  if (upcoming.length) todos.push({ title: "Yaklaşan görüşmeler", items: upcoming.map((a) => ({ text: a.name || "—", detail: a.startMs ? trTarih(a.startMs) : "" })) });
+
+  const takip = opps.filter((o) => o.status === "open" && TAKIP_ASAMALARI.has(o.stage));
+  const grup = new Map<string, PanelOpp[]>();
+  for (const o of takip) grup.set(o.stage, [...(grup.get(o.stage) || []), o]);
+  const sira = ["Kapora", "Düşünüyor", "1. Hatırlatma", "2. Hatırlatma", "3. Hatırlatma", "Ulaşılamadı", "Randevu Almadı"];
+  for (const stage of sira) {
+    const list = grup.get(stage);
+    if (!list?.length) continue;
+    todos.push({
+      title: `CRM'de "${stage}" aşamasında bekleyen`,
+      items: list.map((o) => {
+        const g = gunOnce(o.stageChangedAt);
+        return { text: o.name || "—", detail: g == null ? "" : g === 0 ? "bugün" : `${g} gündür bu aşamada` };
+      }),
+    });
+  }
+
+  // Uyumsuzluk 1: GHL randevusu var, Supabase'de başvuru kaydı yok (ad eşleşmesi)
+  const randevuKayitsiz = opts.appts.filter((a) => {
+    const first = norm(a.name).split(" ")[0];
+    return first && !leadFirst.has(first);
+  });
+  if (randevuKayitsiz.length) mismatches.push({ title: "GHL'de randevusu var ama sitede başvuru kaydı yok", items: randevuKayitsiz.map((a) => ({ text: a.name || "—", detail: a.startMs ? trTarih(a.startMs) : "" })) });
+
+  // Uyumsuzluk 2: bu dönemde CRM'e girmiş ama Supabase'de başvurusu yok
+  const kayitsiz = opps.filter((o) => {
+    const t = o.createdAt ? new Date(o.createdAt).getTime() : NaN;
+    if (!Number.isFinite(t) || t < opts.startMs || t > opts.endMs) return false;
+    const e = norm(o.email);
+    const p = digits(o.phone);
+    return !(e && leadEmails.has(e)) && !(p.length >= 10 && leadPhones.has(p));
+  });
+  if (kayitsiz.length) mismatches.push({ title: "Dönem içinde CRM'e girmiş ama Supabase'de başvuru kaydı yok", items: kayitsiz.map((o) => ({ text: o.name || "—", detail: o.stage })) });
+
+  // Uyumsuzluk 3: Kazanıldı ama tutar yok / sales tablosuyla farklı
+  const kazanilan = opps.filter((o) => o.stage === "Kazanıldı" || o.status === "won");
+  if (kazanilan.length && supabaseAdmin) {
+    const { data } = await supabaseAdmin.from("sales").select("ghl_opportunity_id, value").in("ghl_opportunity_id", kazanilan.map((o) => o.id));
+    const byId = new Map(((data || []) as { ghl_opportunity_id: string; value: number | string }[]).map((r) => [r.ghl_opportunity_id, Number(r.value) || 0]));
+    const items: CheckItem[] = [];
+    for (const o of kazanilan) {
+      if (!o.value) items.push({ text: o.name || "—", detail: "Kazanıldı ama CRM'de tutar girilmemiş" });
+      else if (!byId.has(o.id)) items.push({ text: o.name || "—", detail: "CRM'de kazanıldı ama Supabase satış kaydı yok (senkron bekliyor)" });
+      else if (byId.get(o.id) !== o.value) items.push({ text: o.name || "—", detail: `tutar farklı: CRM ${Math.round(o.value).toLocaleString("tr-TR")} TL · Supabase ${Math.round(byId.get(o.id) || 0).toLocaleString("tr-TR")} TL` });
+    }
+    if (items.length) mismatches.push({ title: "Satış kayıtları tutmuyor", items });
+  }
+
+  return { todos, mismatches, ghlOk: true };
+}
+
 function meetingStats(appts: GhlBooking[]) {
   const now = Date.now();
   let showed = 0;
@@ -1014,6 +1117,8 @@ export async function getVslPanelData(
     video: [],
     engagement: [],
     creatives: [],
+    checks: { todos: [], mismatches: [], ghlOk: false },
+    daily: [],
     channels: [],
     questionBreakdown: [],
     recentLeads: [],
@@ -1146,12 +1251,12 @@ export async function getVslPanelData(
 
     // Reklam satırları (ad_daily): kampanya bazında harcama + profil ziyareti.
     // "TRAFİK" kampanyası profil trafiği içindir → DM Funnel kanalının harcaması sayılır.
-    type AdRow = { campaign: string | null; creative: string | null; spend: number | string; profile_visits?: number | string | null; ig_follows?: number | string | null };
+    type AdRow = { date?: string | null; campaign: string | null; creative: string | null; spend: number | string; profile_visits?: number | string | null; ig_follows?: number | string | null };
     let adRowsAll: AdRow[] = [];
     try {
       const { data } = await supabaseAdmin
         .from("ad_daily")
-        .select("campaign,creative,spend,profile_visits,ig_follows")
+        .select("date,campaign,creative,spend,profile_visits,ig_follows")
         .eq("funnel", funnelKey)
         .gte("date", r.startDate)
         .lte("date", r.endDate);
@@ -1194,6 +1299,49 @@ export async function getVslPanelData(
     // Randevu: GHL takviminden (webhook'a bağımsız). TEK çağrı hem sayı hem süre için.
     const { ghl, funnelAppts } = await apptsPromise;
     const meetings = meetingStats(funnelAppts);
+    // Günlük seri: harcama (ad_daily) + başvuru (leads) + randevu (GHL, booked günü) — TR günü.
+    const trGun = (ms: number) => new Date(ms).toLocaleDateString("sv-SE", { timeZone: "Europe/Istanbul" });
+    const dailyMap = new Map<string, DailyPoint>();
+    {
+      const d0 = new Date(r.startDate + "T00:00:00Z").getTime();
+      const d1 = new Date(r.endDate + "T00:00:00Z").getTime();
+      for (let t = d0; t <= d1 && dailyMap.size < 400; t += 86400000) {
+        const k = new Date(t).toISOString().slice(0, 10);
+        dailyMap.set(k, { date: k, spend: 0, applications: 0, booked: 0 });
+      }
+    }
+    for (const a of adRowsAll) {
+      const p = a.date ? dailyMap.get(String(a.date).slice(0, 10)) : undefined;
+      if (p) p.spend += sayi(a.spend);
+    }
+    const seenApp = new Set<string>();
+    for (const l of leads) {
+      if (l.form_type !== "vsl_basvuru") continue;
+      const key = (l.email || l.phone || "").toLowerCase();
+      if (key && seenApp.has(key)) continue;
+      if (key) seenApp.add(key);
+      const t = new Date(l.created_at).getTime();
+      const p = Number.isFinite(t) ? dailyMap.get(trGun(t)) : undefined;
+      if (p) p.applications += 1;
+    }
+    for (const a of funnelAppts) {
+      const p = dailyMap.get(trGun(a.bookedMs));
+      if (p) p.booked += 1;
+    }
+    for (const l of leads) {
+      if (l.form_type === "vsl_randevu" && l.source === "dm-manuel") {
+        const t = new Date(l.created_at).getTime();
+        const p = Number.isFinite(t) ? dailyMap.get(trGun(t)) : undefined;
+        if (p) p.booked += 1;
+      }
+    }
+    const daily = [...dailyMap.values()];
+    const checks = await buildChecks({
+      appts: funnelAppts,
+      leads,
+      startMs: new Date(r.startDate + "T00:00:00+03:00").getTime(),
+      endMs: new Date(r.endDate + "T23:59:59+03:00").getTime(),
+    }).catch(() => ({ todos: [], mismatches: [], ghlOk: false }) as PanelChecks);
     // DM funnel randevuları (Kadir bildirir) siteden/GHL takviminden gelmez → ayrıca eklenir.
     const dmRandevuLeads = leads.filter((l) => l.form_type === "vsl_randevu" && l.source === "dm-manuel");
     const booked =
@@ -1741,6 +1889,8 @@ export async function getVslPanelData(
       video,
       engagement,
       creatives,
+      checks,
+      daily,
       channels: [...channelMap.values()].sort(
         (a, b) =>
           b.applications - a.applications ||
@@ -1769,6 +1919,6 @@ export const PANEL_RANGES: { key: PanelRange; label: string }[] = [
 ];
 
 /** Panel verisi 60 sn önbellekte tutulur (aralık + funnel + özel tarih anahtarın parçası). */
-export const getVslPanelDataCached = unstable_cache(getVslPanelData, ["vsl-panel-v15"], {
+export const getVslPanelDataCached = unstable_cache(getVslPanelData, ["vsl-panel-v17"], {
   revalidate: 60,
 });

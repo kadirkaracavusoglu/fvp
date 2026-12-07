@@ -37,7 +37,9 @@ type Opp = {
   monetaryValue?: number;
   lastStageChangeAt?: string;
   updatedAt?: string;
-  contact?: { email?: string; phone?: string };
+  createdAt?: string;
+  name?: string;
+  contact?: { email?: string; phone?: string; name?: string };
 };
 
 export type SyncResult = { ok: boolean; skipped?: boolean; opportunities?: number; written?: number; error?: string };
@@ -251,4 +253,39 @@ export async function syncGhlPipelineThrottled(): Promise<void> {
   if (Date.now() - sonCalisma < 5 * 60 * 1000) return;
   sonCalisma = Date.now();
   await Promise.race([syncGhlPipeline(), new Promise((r) => setTimeout(r, 8000))]);
+}
+
+
+/** Panel veri kontrolü için: koç pipeline fırsatları + aşama adları (salt okunur). */
+export type PanelOpp = {
+  id: string;
+  name: string;
+  stage: string;
+  status: string;
+  email: string;
+  phone: string;
+  value: number;
+  createdAt: string | null;
+  stageChangedAt: string | null;
+};
+
+export async function getPanelOpportunities(): Promise<PanelOpp[] | null> {
+  if (!LOCATION_KEY) return null;
+  try {
+    const [names, opps] = await Promise.all([stageNames(), coachOpportunities()]);
+    return opps.map((o) => ({
+      id: o.id,
+      name: (o.contact?.name || o.name || "").trim(),
+      stage: names.get(o.pipelineStageId || "") || "",
+      status: o.status || "",
+      email: (o.contact?.email || "").toLowerCase().trim(),
+      phone: (o.contact?.phone || "").trim(),
+      value: typeof o.monetaryValue === "number" ? o.monetaryValue : 0,
+      createdAt: o.createdAt || null,
+      stageChangedAt: o.lastStageChangeAt || o.updatedAt || null,
+    }));
+  } catch (e) {
+    console.error("panel opportunities:", e instanceof Error ? e.message : e);
+    return null;
+  }
 }
