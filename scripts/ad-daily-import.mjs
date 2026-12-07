@@ -43,7 +43,7 @@ if (!SUPABASE_URL || !SERVICE_KEY) {
 // Hangi kampanya hangi funnel'a ait? Kampanya adı yeterli ayırt edici değilse
 // CSV'de funnel kolonunu elle doldur.
 // "macfit" (12 Eki 2026'da kaldırıldı) yeni içe aktarmada KABUL EDİLMEZ; eski satırlar tabloda durur.
-const FUNNELS = ["fitsistem", "vaka-hande", "vaka-analizi"];
+const FUNNELS = ["fitsistem", "vaka-hande", "vaka-analizi", "fitsistem-mentorluk"];
 
 /** Kreatif adından numarayı at: "ertelemek - 3" → "ertelemek".
  *  Meta'daki numaralar ile UTM'e düşen numaralar tutmuyor (url_tags reklam
