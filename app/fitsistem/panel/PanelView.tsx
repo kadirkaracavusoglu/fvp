@@ -347,7 +347,7 @@ export function PanelView({
                   sub={`${money(data.kpi.profileVisitCost)} / ziyaret`}
                 />
               )}
-              {data.kpi.igFollows > 0 && (
+              {data.kpi.igFollows > 0 && data.kpi.spend != null && (
                 <Kpi
                   label="IG takip"
                   value={String(data.kpi.igFollows)}
