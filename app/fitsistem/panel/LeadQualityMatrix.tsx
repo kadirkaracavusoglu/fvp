@@ -32,6 +32,92 @@ function Legend() {
   );
 }
 
+
+const pc = (n: number, d: number) => (d ? `%${Math.round((n / d) * 100)}` : "—");
+
+/** Veriden çıkan cümleler. Eşik uydurmaz; yalnız sayıları ve kıyası söyler, az veriyi belirtir. */
+function crmInsights(rows: QualityRow[]): string[] {
+  const out: string[] = [];
+  const apps = rows.reduce((t, r) => t + r.applications, 0);
+  if (!apps) return out;
+  const sum = (g: StageGroup) => rows.reduce((t, r) => t + r.stages[g], 0);
+  const q = rows.reduce((t, r) => t + r.qualified, 0);
+  out.push(`${apps} başvurunun ${q}'i kaliteli (${pc(q, apps)}). ${sum("waiting")} kişi (${pc(sum("waiting"), apps)}) hâlâ bekleme aşamasında, yani sonuç tam netleşmedi.`);
+  const enough = rows.filter((r) => r.applications >= MIN_N);
+  if (!enough.length) out.push(`Hiçbir reklamda ${MIN_N} veya daha fazla başvuru yok. Reklamlar arası fark şimdilik tesadüf olabilir, kapatma/ölçekleme kararı için erken.`);
+  const bestQ = [...rows].filter((r) => r.qualified > 0).sort((a, b) => b.qualified - a.qualified)[0];
+  if (bestQ) out.push(`En çok kaliteli lead getiren: ${bestQ.label} (${bestQ.qualified} kişi${bestQ.applications < MIN_N ? ", az veri" : ""}).`);
+  const coldy = [...rows].filter((r) => r.applications >= 2 && r.stages.cold / r.applications >= 0.5);
+  for (const r of coldy) out.push(`${r.label}: ${r.applications} başvurunun ${r.stages.cold}'i İlgisiz/Ulaşılamadı. Reklam yanlış kitleyi çekiyor olabilir${r.applications < MIN_N ? " (az veri, izleyin)" : ""}.`);
+  const none = sum("none");
+  if (none) out.push(`${none} başvuru CRM'de eşleşmedi (e-posta/telefon farkı). Bunlar kalite sayımına girmez.`);
+  return out;
+}
+
+function mapInsights(rows: QualityRow[]): string[] {
+  const out: string[] = [];
+  const pts = rows.filter((r) => r.key !== "diger" && cpl(r) != null);
+  const totApps = rows.reduce((t, r) => t + r.applications, 0);
+  const totQ = rows.reduce((t, r) => t + r.qualified, 0);
+  const totSpend = rows.reduce((t, r) => t + (r.spend || 0), 0);
+  if (!totApps) return out;
+  const refCost = totSpend / totApps;
+  const refRate = totQ / totApps;
+  const enough = pts.filter((r) => r.applications >= MIN_N);
+  if (!enough.length) out.push(`Bölge yorumu için en az ${MIN_N} başvurusu olan reklam yok. Haritayı şimdilik yön göstermek için okuyun.`);
+  for (const r of enough) {
+    const cheap = (cpl(r) as number) <= refCost;
+    const good = (qrate(r) as number) >= refRate;
+    const lab = cheap && good ? "ucuz ve ortalamadan kaliteli" : !cheap && good ? "pahalı ama ortalamadan kaliteli" : cheap && !good ? "ucuz ama ortalamadan az kaliteli" : "hem pahalı hem ortalamadan az kaliteli";
+    out.push(`${r.label}: ${lab} (başvuru başı ${tl(cpl(r))}, kaliteli oran ${pc(r.qualified, r.applications)}).`);
+  }
+  const cheapestQ = [...pts].filter((r) => cpql(r) != null).sort((a, b) => (cpql(a) as number) - (cpql(b) as number))[0];
+  if (cheapestQ) out.push(`En ucuz kaliteli lead: ${cheapestQ.label}, ${tl(cpql(cheapestQ))}${cheapestQ.applications < MIN_N ? " (az veri)" : ""}.`);
+  out.push(`Ortalama: başvuru başı ${tl(refCost)}, kaliteli oran ${pc(totQ, totApps)}.`);
+  return out;
+}
+
+function answerInsights(cur: { key: string; options: string[]; rows: { label: string; total: number; counts: number[] }[] }): string[] {
+  const out: string[] = [];
+  const tot = cur.rows.reduce((t, r) => t + r.total, 0);
+  if (!tot) return out;
+  const sums = cur.options.map((_, i) => cur.rows.reduce((t, r) => t + r.counts[i], 0));
+  const top = sums.indexOf(Math.max(...sums));
+  out.push(`En çok verilen cevap: "${cur.options[top]}" (${sums[top]} kişi, ${pc(sums[top], tot)}).`);
+  if (cur.key === "yatirim") {
+    const rdy = cur.rows.filter((r) => r.total >= 2).map((r) => ({ r, v: r.counts[0] / r.total })).sort((a, b) => b.v - a.v);
+    if (rdy.length) out.push(`"Evet, hazırım" oranı en yüksek: ${rdy[0].r.label} (${pc(rdy[0].r.counts[0], rdy[0].r.total)}, ${rdy[0].r.total} başvuruda${rdy[0].r.total < MIN_N ? ", az veri" : ""}). En düşük: ${rdy[rdy.length - 1].r.label} (${pc(rdy[rdy.length - 1].r.counts[0], rdy[rdy.length - 1].r.total)}).`);
+    out.push(`Fiyatı doğrudan kabul edenler: ${sums[0]} kişi (${pc(sums[0], tot)}). Çoğunluk "görüşmede netleştirmek" diyorsa fiyat itirazı görüşmeye taşınıyor demektir.`);
+  }
+  return out;
+}
+
+function Explain({ title, lines, formula }: { title: string; lines: string[]; formula: string[] }) {
+  return (
+    <div className="mb-4 space-y-3">
+      {lines.length > 0 && (
+        <div className="rounded-xl border border-[#cfd8ec] bg-[#f4f7fd] p-4">
+          <p className="text-xs font-bold uppercase tracking-wide text-[#0d204d]">Yorum — {title}</p>
+          <ul className="mt-2 list-disc space-y-1.5 pl-4 text-sm leading-snug text-[#0d204d]">
+            {lines.map((l, i) => (
+              <li key={i} className="break-words">{l}</li>
+            ))}
+          </ul>
+          <p className="mt-2 text-[11px] text-gray-500">Bu cümleler sayılardan otomatik üretilir. Yorum değil, sayıların okunuşudur; karar sizindir.</p>
+        </div>
+      )}
+      <details className="rounded-xl border border-[#e6e8ea] bg-white px-4 py-3">
+        <summary className="cursor-pointer text-xs font-bold uppercase tracking-wide text-gray-500">Nasıl hesaplandı?</summary>
+        <ul className="mt-2 list-disc space-y-1.5 pl-4 text-xs leading-snug text-gray-600">
+          {formula.map((f, i) => (
+            <li key={i} className="break-words">{f}</li>
+          ))}
+        </ul>
+      </details>
+    </div>
+  );
+}
+
 /* 1 · CRM karar matrisi */
 function CrmMatrix({ rows }: { rows: QualityRow[] }) {
   const total = rows.reduce(
@@ -40,9 +126,18 @@ function CrmMatrix({ rows }: { rows: QualityRow[] }) {
   );
   return (
     <div>
-      <p className="text-xs text-gray-500">
-        Her çubuk, o reklamdan gelen başvuruların CRM&apos;de sizin verdiğiniz kararlara göre dağılımı. Kaliteli lead = Kazanıldı + Kapora + Düşünüyor.
-      </p>
+      <Explain
+        title="CRM Karar Matrisi"
+        lines={crmInsights(rows)}
+        formula={[
+          "Başvuru: formu dolduran tekil kişi (aynı e-posta/telefon bir kez). Reklam, kişinin ilk dokunuştaki reklam adından (utm_content) gelir.",
+          "CRM aşaması: kişi, GHL'deki fırsatıyla e-posta veya telefon üzerinden eşleşir. Aşamayı siz verirsiniz, panel yalnız okur.",
+          "Gruplar: Kazanıldı · Sıcak = Kapora + Düşünüyor · Kaybedildi · İlgisiz/Ulaşılamadı · Bekleyen = diğer tüm aşamalar (randevu, hatırlatma, katılmadı, iptal…) · CRM'de yok = eşleşen fırsat bulunamadı.",
+          "Kaliteli lead = Kazanıldı + Kapora + Düşünüyor. Kaliteli oran = kaliteli ÷ başvuru.",
+          "Kaliteli lead maliyeti = reklamın harcaması ÷ kaliteli lead sayısı. Harcama Meta raporundan (ad_daily), reklam adı sürümsüz (v2 gibi ekler atılarak) eşleştirilir.",
+          `${MIN_N}'ten az başvurusu olan reklam "az veri" sayılır; yorumlarda kesin hüküm kurulmaz.`,
+        ]}
+      />
       <Legend />
       <div className="mt-4 space-y-3">
         {rows.map((r) => {
@@ -129,10 +224,17 @@ function CostQuality({ rows }: { rows: QualityRow[] }) {
   };
   return (
     <div>
-      <p className="text-xs text-gray-500">
-        Yatay: başvuru maliyeti. Dikey: kaliteli lead oranı. Çizgiler tüm reklamların ortalaması (başvuru başı {tl(refCost)}, kaliteli oran %{Math.round(refRate * 100)}). Balon büyüklüğü harcama.
-        Boş balon: {MIN_N}&apos;ten az başvuru, yorumlamayın. Bölge adı yalnız bir işarettir, karar sizin.
-      </p>
+      <Explain
+        title="Maliyet–Kalite Haritası"
+        lines={mapInsights(rows)}
+        formula={[
+          "Yatay eksen: başvuru maliyeti = reklamın harcaması ÷ başvuru sayısı.",
+          "Dikey eksen: kaliteli oran = (Kazanıldı + Kapora + Düşünüyor) ÷ başvuru.",
+          `Kesikli çizgiler tüm reklamların ortalaması: başvuru başı ${tl(refCost)}, kaliteli oran %${Math.round(refRate * 100)}. Eşik uydurulmadı, ortalama referans alındı.`,
+          "Bölgeler: sol-üst Ölçekle (ortalamadan ucuz ve kaliteli) · sağ-üst Kaliteyi izle · sol-alt Hedefi düzelt · sağ-alt Kapatmayı değerlendir.",
+          `Balon büyüklüğü harcama. Boş balon = ${MIN_N}'ten az başvuru, bölge işareti güvenilmez. Bölge adı yalnız işarettir, kapatma/ölçekleme kararı sizindir.`,
+        ]}
+      />
       <div className="mt-3 grid gap-4 lg:grid-cols-[1.4fr_1fr]">
         <svg viewBox={`0 0 ${W} ${H}`} className="h-auto w-full rounded-xl border border-[#e6e8ea] bg-[#fafbfc]" role="img" aria-label="Maliyet ve kalite haritası">
           <rect x={pl} y={pt} width={x(refCost) - pl} height={y(refRate) - pt} fill="#16a34a" opacity="0.06" />
@@ -214,8 +316,19 @@ function Answers({ q }: { q: LeadQuality }) {
           </button>
         ))}
       </div>
-      <p className="mt-3 break-words text-sm font-semibold">{cur.soru}</p>
-      <p className="mt-1 text-xs text-gray-500">Her hücre: o reklamdan gelenlerin kaçı bu cevabı verdi. Koyu hücre = o reklamda en yaygın cevap.</p>
+      <div className="mt-4">
+        <Explain
+          title="Cevap Matrisi"
+          lines={answerInsights(cur)}
+          formula={[
+            "Her hücre: o reklamdan gelen başvuranların kaçı bu cevabı verdi (sayı) ve o reklamın başvurularının yüzde kaçı (alt satır).",
+            "Koyu mavi = o reklamda en yaygın cevap. Boş hücre = kimse bu cevabı vermedi.",
+            "Çoklu seçimli sorularda (darboğaz) bir kişi birden fazla cevap verebilir, yüzdeler %100'ü aşabilir.",
+            "Fiyat sorusu başvuru formundaki 30.000 TL sorusudur; cevaplar kişinin kendi beyanıdır, satışla garanti ilişkili değildir.",
+          ]}
+        />
+      </div>
+      <p className="break-words text-sm font-semibold">{cur.soru}</p>
       <div className="mt-3 overflow-x-auto">
         <table className="w-full min-w-[620px] border-separate border-spacing-1 text-left text-xs">
           <thead>
