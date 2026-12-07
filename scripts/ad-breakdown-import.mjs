@@ -18,12 +18,12 @@ const agg = new Map();
 for (const f of files) {
   const [h, ...rows] = parse(fs.readFileSync(f, "utf8")).filter((r) => r.length > 3);
   const ix = (n) => h.findIndex((x) => x.startsWith(n));
-  const iAd = ix("Reklam seti adı"), iAge = h.indexOf("Yaş"), iG = h.indexOf("Cinsiyet"), iReg = h.indexOf("Bölge"), iPl = h.indexOf("Platform"), iAl = h.indexOf("Reklam Alanı");
+  const iAd = (() => { const a = h.findIndex((x) => x === "Reklam Adı"); return a >= 0 ? a : ix("Reklam seti adı"); })(), iAge = h.indexOf("Yaş"), iG = h.indexOf("Cinsiyet"), iReg = h.indexOf("Bölge"), iPl = h.indexOf("Platform"), iAl = h.indexOf("Reklam Alanı");
   const iS = ix("Harcanan Tutar"), iI = h.indexOf("Gösterim"), iC = h.indexOf("Bağlantı Tıklamaları"), iL = h.indexOf("Sonuçlar"), iD = h.indexOf("Rapor Başlangıcı");
   const hasAge = iAge >= 0;
   for (const r of rows) {
     const dims = [];
-    if (hasAge) dims.push(["age", r[iAge]]);
+    if (hasAge) { dims.push(["age", r[iAge]]); if (iG >= 0) dims.push(["gender", r[iG]]); }
     else if (iG >= 0) dims.push(["gender", r[iG]]);
     else if (iReg >= 0) dims.push(["region", r[iReg]]);
     else if (iPl >= 0) dims.push(["placement", `${r[iPl]} · ${r[iAl]}`]);
@@ -34,6 +34,7 @@ for (const f of files) {
     }
   }
 }
+if (process.env.REPLACE === "1") { const { error: e0 } = await sb.from("ad_breakdown").delete().eq("funnel", funnel); if (e0) { console.error(e0.message); process.exit(1); } }
 const out = [...agg.values()].map((o) => ({ ...o, spend: +o.spend.toFixed(2) }));
 const { error } = await sb.from("ad_breakdown").upsert(out, { onConflict: "date,funnel,campaign,creative,dimension,value" });
 if (error) { console.error(error.message); process.exit(1); }

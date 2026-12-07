@@ -561,7 +561,7 @@ export function DemoTab({ q }: { q: LeadQuality }) {
   const dl = DIMS.find((d) => d.key === dim)!;
   const lines: string[] = [];
   lines.push(
-    `Bu ekran, Meta'nın sunduğu ${dl.hint} kırılımını gösterir (${setName === "all" ? "tüm reklam setleri" : setName}, ${demo.period.replace(" sonrası", "")} ve sonrası). Önemli: Meta kırılımı yalnız reklam tarafını bilir (harcama, tık, Meta'nın saydığı başvuru). Hangi yaşın ya da şehrin satışa dönüştüğünü bilemeyiz, çünkü başvuran kişinin yaşı ya da şehri CRM'e bağlı değil. Bu yüzden buradaki hüküm "kime ucuza ulaşıyoruz ve kim tıklıyor" ile sınırlıdır; "kim satın alıyor" sorusuna cevap vermez.`,
+    `Bu ekran, Meta'nın sunduğu ${dl.hint} kırılımını gösterir (${setName === "all" ? "tüm reklamlar" : setName}, ${demo.period.replace(" sonrası", "")} ve sonrası). Önemli: Meta kırılımı yalnız reklam tarafını bilir (harcama, tık, Meta'nın saydığı başvuru). Hangi yaşın ya da şehrin satışa dönüştüğünü bilemeyiz, çünkü başvuran kişinin yaşı ya da şehri CRM'e bağlı değil. Bu yüzden buradaki hüküm "kime ucuza ulaşıyoruz ve kim tıklıyor" ile sınırlıdır; "kim satın alıyor" sorusuna cevap vermez.`,
   );
   if (!hasLeads) lines.push(`Bu kırılımda Meta başvuru sayısı vermiyor (özellikle bölge verisinde). O yüzden yalnız harcama ve tık oranına bakıyorum.`);
   for (const { c, ctrDiff, cr, cheap } of info.slice(0, 8)) {
@@ -584,7 +584,7 @@ export function DemoTab({ q }: { q: LeadQuality }) {
           ))}
         </div>
         <select value={setName} onChange={(e) => setSetName(e.target.value)} className="rounded-lg border border-[#e6e8ea] bg-white px-2 py-1 text-xs font-semibold text-gray-600">
-          <option value="all">Tüm reklam setleri</option>
+          <option value="all">Tüm reklamlar</option>
           {demo.sets.map((x) => (
             <option key={x.name} value={x.name}>{x.name}</option>
           ))}
@@ -594,9 +594,9 @@ export function DemoTab({ q }: { q: LeadQuality }) {
         <Explain
           title="Demografi Matrisi"
           lines={lines}
-          caveat="Kırılım Meta'nın reklam seti düzeyinde; reklam (kreatif) düzeyinde değil, o yüzden diğer sekmelerdeki reklam adlarıyla bire bir eşleşmez. Toplam başvuru sayısı 20 civarı olduğu için yaş ve şehir bazında başvuru maliyeti çoğunlukla 'az veri'dir. Tık oranı çok daha çok gösterimle hesaplandığı için daha güvenilirdir."
+          caveat="Kırılım reklam (kreatif) düzeyinde Meta verisidir. Toplam başvuru sayısı 20 civarı olduğu için yaş ve şehir bazında başvuru maliyeti çoğunlukla 'az veri'dir. Tık oranı çok daha çok gösterimle hesaplandığı için daha güvenilirdir."
           formula={[
-            "Kaynak: Ads Manager kırılım dışa aktarımı (yaş, cinsiyet, platform ve reklam alanı, bölge), reklam seti düzeyinde. Harcama, gösterim, bağlantı tıklaması ve Meta başvuru (Sonuçlar) toplanır.",
+            "Kaynak: Ads Manager kırılım dışa aktarımı (yaş, cinsiyet, platform ve reklam alanı, bölge), reklam düzeyinde. Harcama, gösterim, bağlantı tıklaması ve Meta başvuru (Sonuçlar) toplanır.",
             "Tık oranı = bağlantı tıklaması ÷ gösterim; Wilson %95 aralığı ortalamayı dışarıda bırakıyorsa \"güvenilir fark\" denir.",
             `Başvuru başı maliyet = harcama ÷ Meta başvuru; Poisson belirsizliği (±1,96·√n) ortalamayı dışarıda bırakıyorsa \"belirgin\" denir. ${MIN_N}'ten az başvuruda maliyet yorumu yapılmaz.`,
             "Ortalama = seçili kırılımdaki tüm hücrelerin toplamı (havuzlanmış oran). Eşik uydurulmadı.",
