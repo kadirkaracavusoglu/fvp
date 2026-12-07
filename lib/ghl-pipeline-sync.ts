@@ -321,7 +321,10 @@ export async function getFirstContactTimes(contactIds: string[]): Promise<Map<st
         const f = data.contact?.customFields?.find((x) => x.id === FIRST_CONTACT_FIELD_ID);
         const v = typeof f?.value === "string" ? f.value.trim() : "";
         if (!v) return;
-        const ms = /^\d{10,13}$/.test(v) ? (v.length === 10 ? Number(v) * 1000 : Number(v)) : new Date(v).getTime();
+        // Workflow "{{right_now.date}} {{right_now.time}}" yazar (örn. "Dec 8th, 2026 14:05"); saat dilimi yoksa Türkiye saati (+03:00) kabul edilir.
+        const clean = v.replace(/(\d+)(st|nd|rd|th)\b/gi, "$1");
+        const hasTz = /(Z|[+-]\d{2}:?\d{2}|GMT|UTC)\s*$/i.test(clean);
+        const ms = /^\d{10,13}$/.test(v) ? (v.length === 10 ? Number(v) * 1000 : Number(v)) : new Date(hasTz ? clean : `${clean} GMT+0300`).getTime();
         if (Number.isFinite(ms)) out.set(id, ms);
       } catch {}
     }),
