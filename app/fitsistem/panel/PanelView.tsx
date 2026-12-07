@@ -6,6 +6,7 @@ import {
   type VslPanelData,
 } from "@/lib/vsl-panel";
 import { CreativeTable } from "./CreativeTable";
+import { LeadQualityMatrix } from "./LeadQualityMatrix";
 
 function fmtDate(value: string) {
   return new Date(value).toLocaleString("tr-TR", {
@@ -280,9 +281,6 @@ export function PanelView({
               <Kpi label="Randevu" value={money(data.kpi.appointmentCost)} sub="harcama ÷ randevu" />
               <Kpi label="Görüşme" value={money(data.kpi.meetingCost)} sub="harcama ÷ görüşülen" />
               <Kpi label="CPA" value={money(data.kpi.cpa)} sub="harcama ÷ satış" />
-              {data.kpi.igFollows > 0 && data.kpi.spend != null && (
-                <Kpi label="Takipçi" value={money(data.kpi.spend / data.kpi.igFollows)} sub="harcama ÷ takip" />
-              )}
             </div>
 
             {/* 5 · Instagram + süreler */}
@@ -293,6 +291,9 @@ export function PanelView({
               )}
               {data.kpi.igFollows > 0 && (
                 <Kpi label="Yeni takip" value={String(data.kpi.igFollows)} sub="reklamdan gelen" />
+              )}
+              {data.kpi.igFollows > 0 && data.kpi.spend != null && (
+                <Kpi label="Takipçi maliyeti" value={money(data.kpi.spend / data.kpi.igFollows)} sub="harcama ÷ takip" />
               )}
               <Kpi
                 label="Lead satış medyanı"
@@ -323,6 +324,7 @@ export function PanelView({
             </details>
 
             {data.creatives.length > 0 && <CreativeTable rows={data.creatives} />}
+            {data.leadQuality && <LeadQualityMatrix data={data.leadQuality} />}
 
 
             {(() => {

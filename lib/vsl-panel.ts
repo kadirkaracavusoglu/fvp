@@ -48,6 +48,24 @@ type LeadRow = {
 
 export type DailyPoint = { date: string; spend: number; applications: number; booked: number };
 
+export type StageGroup = "won" | "hot" | "waiting" | "lost" | "cold" | "none";
+export type QualityRow = {
+  key: string;
+  label: string;
+  spend: number | null;
+  applications: number;
+  stages: Record<StageGroup, number>;
+  /** Kazanıldı + Kapora + Düşünüyor */
+  qualified: number;
+};
+export type QualityQuestion = {
+  key: string;
+  soru: string;
+  options: string[];
+  rows: { key: string; label: string; total: number; counts: number[] }[];
+};
+export type LeadQuality = { ghlOk: boolean; rows: QualityRow[]; questions: QualityQuestion[] };
+
 export type CheckItem = { text: string; detail: string };
 export type PanelChecks = {
   /** Panel kendisi bulur: bugün sizi bekleyen işler */
@@ -205,6 +223,7 @@ export type VslPanelData = {
   creatives: CreativeRow[];
   checks: PanelChecks;
   daily: DailyPoint[];
+  leadQuality: LeadQuality | null;
   channels: ChannelRow[];
   questionBreakdown: AnswerBreakdown[];
   recentLeads: RecentLead[];
@@ -801,6 +820,106 @@ async function buildChecks(opts: {
   return { todos, mismatches, ghlOk: true };
 }
 
+const STAGE_GROUP: Record<string, StageGroup> = {
+  Kazanıldı: "won",
+  Kapora: "hot",
+  Düşünüyor: "hot",
+  Kaybedildi: "lost",
+  İlgisiz: "cold",
+  Ulaşılamadı: "cold",
+};
+
+/** Kreatif × Lead Kalite: CRM aşaması (Kadir'in kararları) + form cevapları, reklam bazında. */
+async function buildLeadQuality(opts: {
+  leads: LeadRow[];
+  creatives: CreativeRow[];
+  sorular: typeof MENTORLUK_SORULARI;
+}): Promise<LeadQuality> {
+  const opps = await getPanelOpportunities();
+  const norm = (v: string) => (v || "").toLocaleLowerCase("tr").trim().replace(/\s+/g, " ");
+  const normAd = (v: string) => v.toLowerCase().replace(/\s+v\d+\s*$/, "").replace(/\s+/g, " ").trim();
+  const digits = (v: string) => (v || "").replace(/\D/g, "").slice(-10);
+  const ads = opts.creatives.filter((c) => !c.key.startsWith("kanal:"));
+  const byAd = new Map<string, CreativeRow>();
+  for (const c of ads) if (c.key !== "diger") byAd.set(normAd(c.label), c);
+  const diger = ads.find((c) => c.key === "diger");
+
+  const oppByEmail = new Map<string, PanelOpp>();
+  const oppByPhone = new Map<string, PanelOpp>();
+  for (const o of opps || []) {
+    const later = (a?: PanelOpp) => !a || (o.stageChangedAt || "") > (a.stageChangedAt || "");
+    if (o.email && later(oppByEmail.get(o.email))) oppByEmail.set(o.email, o);
+    const p = digits(o.phone);
+    if (p.length >= 10 && later(oppByPhone.get(p))) oppByPhone.set(p, o);
+  }
+
+  const empty = (): Record<StageGroup, number> => ({ won: 0, hot: 0, waiting: 0, lost: 0, cold: 0, none: 0 });
+  const rows = new Map<string, QualityRow>();
+  const rowFor = (c: CreativeRow) => {
+    let r = rows.get(c.key);
+    if (!r) {
+      r = { key: c.key, label: c.label, spend: c.spend, applications: 0, stages: empty(), qualified: 0 };
+      rows.set(c.key, r);
+    }
+    return r;
+  };
+  // Seçilen sorular için cevap sayaçları
+  const qKeys = ["asama", "is_modeli", "hedef_12_ay", "darbogazlar", "neden_simdi", "yatirim"];
+  const questions = qKeys
+    .map((k) => opts.sorular.find((q) => q.key === k))
+    .filter((q): q is (typeof opts.sorular)[number] => Boolean(q && q.secenekler?.length));
+  const qCounts = new Map<string, Map<string, number[]>>(); // soru -> reklamKey -> sayaçlar
+  const adLabel = new Map<string, string>();
+
+  const seen = new Set<string>();
+  for (const l of opts.leads) {
+    if (l.form_type !== "vsl_basvuru") continue;
+    const idKey = (l.email || "").toLowerCase() || digits(l.phone || "");
+    if (idKey && seen.has(idKey)) continue;
+    if (idKey) seen.add(idKey);
+    const ck = creativeKey(l.attribution);
+    if (!ck.startsWith("meta:")) continue; // yalnız Meta reklamları (DM ve organik matriste yok)
+    const row = byAd.get(normAd(creativeLabel(ck))) || diger;
+    if (!row) continue;
+    adLabel.set(row.key, row.label);
+    const q = rowFor(row);
+    q.applications += 1;
+    const opp = (l.email && oppByEmail.get(l.email.toLowerCase())) || oppByPhone.get(digits(l.phone || ""));
+    let g: StageGroup = "none";
+    if (opp) g = opp.status === "won" ? "won" : STAGE_GROUP[opp.stage] || "waiting";
+    q.stages[g] += 1;
+    if (g === "won" || g === "hot") q.qualified += 1;
+
+    for (const qu of questions) {
+      const val = l.cevaplar?.[qu.key];
+      const vals = Array.isArray(val) ? val : typeof val === "string" ? [val] : [];
+      let perAd = qCounts.get(qu.key);
+      if (!perAd) qCounts.set(qu.key, (perAd = new Map()));
+      let arr = perAd.get(row.key);
+      if (!arr) perAd.set(row.key, (arr = qu.secenekler!.map(() => 0)));
+      for (const v of vals) {
+        const idx = qu.secenekler!.findIndex((o) => o.deger === v);
+        if (idx >= 0) arr[idx] += 1;
+      }
+    }
+  }
+
+  const qrows = [...rows.values()].sort((a, b) => Number(a.key === "diger") - Number(b.key === "diger") || (b.spend || 0) - (a.spend || 0));
+  return {
+    ghlOk: Boolean(opps),
+    rows: qrows,
+    questions: questions.map((qu) => ({
+      key: qu.key,
+      soru: qu.soru,
+      options: qu.secenekler!.map((o) => o.deger),
+      rows: qrows.map((r) => {
+        const counts = qCounts.get(qu.key)?.get(r.key) || qu.secenekler!.map(() => 0);
+        return { key: r.key, label: r.label, total: r.applications, counts };
+      }),
+    })),
+  };
+}
+
 function meetingStats(appts: GhlBooking[]) {
   const now = Date.now();
   let showed = 0;
@@ -1119,6 +1238,7 @@ export async function getVslPanelData(
     creatives: [],
     checks: { todos: [], mismatches: [], ghlOk: false },
     daily: [],
+    leadQuality: null,
     channels: [],
     questionBreakdown: [],
     recentLeads: [],
@@ -1735,6 +1855,10 @@ export async function getVslPanelData(
     const creatives = anaKreatifler
       .sort((a, b) => Number(a.key === "diger") - Number(b.key === "diger") || (b.spend || 0) - (a.spend || 0) || b.applications - a.applications || b.visits - a.visits);
 
+    const leadQuality = isMentorluk
+      ? await buildLeadQuality({ leads, creatives, sorular: MENTORLUK_SORULARI }).catch(() => null)
+      : null;
+
     const recentLeads = leads
       .filter(
         (l) => l.form_type === APPLICATION_TYPE || l.form_type === "vsl_randevu",
@@ -1846,12 +1970,13 @@ export async function getVslPanelData(
         optinCost: cost(spend, optins),
         leadCost: cost(spend, applications),
         appointmentCost: cost(spend, booked),
-        meetingCost: cost(spend, meetings.showed),
-        meetingsShowed: meetings.showed,
+        // Görüşülen = GHL "geldi" + DM funnel'dan görüşülen randevular (Kadir 8 Ara).
+        meetingCost: cost(spend, meetings.showed + dmRandevuLeads.length),
+        meetingsShowed: meetings.showed + dmRandevuLeads.length,
         meetingsNoShow: meetings.noShow,
         meetingsUpcoming: meetings.upcoming,
         meetingsUnmarked: meetings.unmarked,
-        attendanceRate: meetings.attendanceRate,
+        attendanceRate: pct(meetings.showed + dmRandevuLeads.length, meetings.showed + dmRandevuLeads.length + meetings.noShow),
         bookingToMeetingMinutes: meetings.bookingToMeeting.medianMinutes,
         bookingToMeetingAvgMinutes: meetings.bookingToMeeting.avgMinutes,
         bookingToMeetingMeasured: meetings.bookingToMeeting.measured,
@@ -1886,6 +2011,7 @@ export async function getVslPanelData(
       creatives,
       checks,
       daily,
+      leadQuality,
       channels: [...channelMap.values()].sort(
         (a, b) =>
           b.applications - a.applications ||
@@ -1914,6 +2040,6 @@ export const PANEL_RANGES: { key: PanelRange; label: string }[] = [
 ];
 
 /** Panel verisi 60 sn önbellekte tutulur (aralık + funnel + özel tarih anahtarın parçası). */
-export const getVslPanelDataCached = unstable_cache(getVslPanelData, ["vsl-panel-v18"], {
+export const getVslPanelDataCached = unstable_cache(getVslPanelData, ["vsl-panel-v19"], {
   revalidate: 60,
 });
