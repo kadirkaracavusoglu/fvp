@@ -17,8 +17,9 @@ const LOCATION_KEY = process.env.GHL_LOCATION_KEY || "";
 const COACH_PIPELINE_ID = "U97w7H09T0DqU58ZyKT7";
 
 // Görüşmeye kadar gelmiş kişiler "ulaşıldı" sayılır (Claude önerisi, 3 Ara).
-// Kadir (8 Ara): yalnız görüşmede konuşulmuş kişiler ulaşıldı sayılır. Randevu Aldı, Katılmadı, Hatırlatma, İlgisiz, Ulaşılamadı SAYILMAZ.
-const ULASILDI_ASAMALARI = new Set(["Düşünüyor", "Kaybedildi", "Kapora", "Kazanıldı"]);
+// Kadir (8 Ara): cevap veren herkes ulaşıldı sayılır. İlgisiz de dahil (cevap veriyor ama hizmeti yanlış anlamış).
+// SAYILMAZ: Randevu Aldı, Katılmadı, İptal / Erteledi, 1-3. Hatırlatma, Ulaşılamadı.
+const ULASILDI_ASAMALARI = new Set(["Düşünüyor", "Kaybedildi", "Kapora", "Kazanıldı", "İlgisiz"]);
 const SATIS_ASAMASI = "Kazanıldı";
 
 // Randevu alan kişi bu aşamalardaysa otomatik "Randevu Aldı"ya taşınır (Kadir kararı, 3 Ara).
