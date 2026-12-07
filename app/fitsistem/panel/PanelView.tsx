@@ -355,7 +355,7 @@ export function PanelView({
               <Kpi
                 label="Close rate"
                 value={pct(data.kpi.closeRate)}
-                sub="ulaşılan → satış"
+                sub="görüşmeye katılan → satış"
               />
               <Kpi
                 label="Lead → randevu süresi"

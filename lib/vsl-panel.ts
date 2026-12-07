@@ -34,6 +34,7 @@ type EventRow = {
 };
 
 type LeadRow = {
+  source?: string | null;
   first_name: string | null;
   last_name: string | null;
   email: string | null;
@@ -1046,7 +1047,7 @@ export async function getVslPanelData(
       ),
       fetchAll<LeadRow>(
         "leads",
-        "first_name,last_name,email,phone,form_type,cevaplar,attribution,created_at",
+        "first_name,last_name,email,phone,form_type,cevaplar,attribution,created_at,source",
         r.since,
         r.until,
       ),
@@ -1141,6 +1142,28 @@ export async function getVslPanelData(
     const { manualSpend, metaSpend } = await spendPromise;
     const spend = manualSpend != null ? manualSpend : metaSpend?.ok ? metaSpend.spend : null;
 
+    // Reklam satırları (ad_daily): kampanya bazında harcama + profil ziyareti.
+    // "TRAFİK" kampanyası profil trafiği içindir → DM Funnel kanalının harcaması sayılır.
+    type AdRow = { campaign: string | null; creative: string | null; spend: number | string; profile_visits?: number | string | null; ig_follows?: number | string | null };
+    let adRowsAll: AdRow[] = [];
+    try {
+      const { data } = await supabaseAdmin
+        .from("ad_daily")
+        .select("campaign,creative,spend,profile_visits,ig_follows")
+        .eq("funnel", funnelKey)
+        .gte("date", r.startDate)
+        .lte("date", r.endDate);
+      adRowsAll = (data || []) as AdRow[];
+    } catch {
+      adRowsAll = [];
+    }
+    const trafikMi = (a: AdRow) => /traf[iıİI]k|traffic/i.test(a.campaign || "");
+    const sayi = (v: unknown) => Number(v) || 0;
+    const trafikSpend = adRowsAll.filter(trafikMi).reduce((t, a) => t + sayi(a.spend), 0);
+    const trafikProfil = adRowsAll.filter(trafikMi).reduce((t, a) => t + sayi(a.profile_visits), 0);
+    const profileVisitsTotal = adRowsAll.reduce((t, a) => t + sayi(a.profile_visits), 0);
+    const igFollowsTotal = adRowsAll.reduce((t, a) => t + sayi(a.ig_follows), 0);
+
     // Önceki eşit dönem (hafif sorgu) — KPI oklarını besler.
     const prev = await prevPromise;
 
@@ -1169,11 +1192,14 @@ export async function getVslPanelData(
     // Randevu: GHL takviminden (webhook'a bağımsız). TEK çağrı hem sayı hem süre için.
     const { ghl, funnelAppts } = await apptsPromise;
     const meetings = meetingStats(funnelAppts);
-    const booked = Math.max(
-      uniqueLeadCount(leads, "vsl_randevu"),
-      bookedEvent,
-      funnelAppts.length,
-    );
+    // DM funnel randevuları (Kadir bildirir) siteden/GHL takviminden gelmez → ayrıca eklenir.
+    const dmRandevuLeads = leads.filter((l) => l.form_type === "vsl_randevu" && l.source === "dm-manuel");
+    const booked =
+      Math.max(
+        uniqueLeadCount(leads.filter((l) => l.source !== "dm-manuel"), "vsl_randevu"),
+        bookedEvent,
+        funnelAppts.length,
+      ) + dmRandevuLeads.length;
     // Lead→randevu süresi: funnel'a ait GHL randevusunu isimden lead'e eşle.
     // Eşleşme yoksa eldeki webhook sinyaline düş.
     const ghlTiming = ghlNameTiming(funnelAppts, leads);
@@ -1476,6 +1502,7 @@ export async function getVslPanelData(
     if (funnelAppts.length > 0) {
       for (const row of channelMap.values()) row.booked = 0;
       for (const a of funnelAppts) bump(channelMap, channelKey(a.attribution), "booked");
+      for (const l of dmRandevuLeads) bump(channelMap, channelKey(l.attribution), "booked");
     }
 
     // 💰 Satış + ciro kanal bazında (16 Eyl 2026 — Mert panelinden taşındı).
@@ -1486,8 +1513,13 @@ export async function getVslPanelData(
     // "meta" satırına yazılır; organik kanalın ROAS'ı bu yüzden boş kalır.
     if (spend != null && spend > 0) {
       const meta = bosSatir(channelMap, "meta");
-      meta.spend = spend;
+      meta.spend = spend - trafikSpend;
       channelMap.set("meta", meta);
+      if (trafikSpend > 0) {
+        const dm = bosSatir(channelMap, "dm");
+        dm.spend = trafikSpend;
+        channelMap.set("dm", dm);
+      }
     }
     for (const row of channelMap.values()) {
       row.roas = row.spend > 0 && row.revenue > 0 ? Math.round((row.revenue / row.spend) * 100) / 100 : null;
@@ -1528,20 +1560,11 @@ export async function getVslPanelData(
     }
     // Kreatif harcaması: ad_daily (Meta raporu). Ad adı sonundaki " v2" gibi ekler atılarak
     // utm_content adıyla eşlenir ("Macfit v2" ↔ "Macfit").
-    let profileVisitsTotal = 0;
-    let igFollowsTotal = 0;
     const normAd = (v: string) => v.toLowerCase().replace(/\s+v\d+\s*$/, "").replace(/\s+/g, " ").trim();
     try {
-      const { data: adRows } = await supabaseAdmin
-        .from("ad_daily")
-        .select("creative,spend,funnel,profile_visits,ig_follows")
-        .eq("funnel", funnelKey)
-        .gte("date", r.startDate)
-        .lte("date", r.endDate);
+      const adRows = adRowsAll.filter((x) => !trafikMi(x));
       const adSpend = new Map<string, { label: string; spend: number; pv: number }>();
-      for (const a of (adRows || []) as { creative: string | null; spend: number | string; profile_visits?: number | string | null; ig_follows?: number | string | null }[]) {
-        profileVisitsTotal += Number(a.profile_visits) || 0;
-        igFollowsTotal += Number(a.ig_follows) || 0;
+      for (const a of adRows) {
         const label = (a.creative || "").trim();
         if (!label) continue;
         const k = normAd(label);
@@ -1702,7 +1725,8 @@ export async function getVslPanelData(
             ? Math.round((revenue / spend) * 100) / 100
             : null,
         reachRate: ratio(reached, applications),
-        closeRate: ratio(sales, reached),
+        // Close rate: satış ÷ görüşmeye katılan kişi (GHL "geldi" + DM funnel randevuları). Kadir 8 Ara: ulaşılana göre değil.
+        closeRate: ratio(sales, meetings.showed + dmRandevuLeads.length),
         leadToAppointmentMinutes: leadToAppointment.medianMinutes,
         leadToAppointmentAvgMinutes: leadToAppointment.avgMinutes,
         leadToAppointmentMeasured: leadToAppointment.measured,
@@ -1715,7 +1739,7 @@ export async function getVslPanelData(
         formStartCost: cost(spend, formStart),
         profileVisits: profileVisitsTotal,
         igFollows: igFollowsTotal,
-        profileVisitCost: cost(spend, profileVisitsTotal),
+        profileVisitCost: cost(trafikSpend > 0 ? trafikSpend : spend, trafikSpend > 0 ? trafikProfil : profileVisitsTotal),
       },
       prev,
       funnel,
@@ -1751,6 +1775,6 @@ export const PANEL_RANGES: { key: PanelRange; label: string }[] = [
 ];
 
 /** Panel verisi 60 sn önbellekte tutulur (aralık + funnel + özel tarih anahtarın parçası). */
-export const getVslPanelDataCached = unstable_cache(getVslPanelData, ["vsl-panel-v5"], {
+export const getVslPanelDataCached = unstable_cache(getVslPanelData, ["vsl-panel-v7"], {
   revalidate: 60,
 });
