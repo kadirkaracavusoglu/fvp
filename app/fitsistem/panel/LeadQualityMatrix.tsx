@@ -3,8 +3,9 @@
 import { useState } from "react";
 import type { LeadQuality, QualityRow, StageGroup } from "@/lib/vsl-panel";
 import { differsFrom, wilson, costRange, pctTxt } from "@/lib/panel-stats";
-import { Explain, MIN_N, tl, pc, kisi } from "./MatrixShared";
+import { Explain, MIN_N, tl, pc, kisi, adVerdict } from "./MatrixShared";
 import { FatigueTab, AttendanceTab, SpeedTab, LossTab } from "./MatrixExtra";
+import { CostQualityMap } from "./CostQualityMap";
 
 
 const GROUPS: { key: StageGroup; label: string; hint: string; bar: string; chip: string }[] = [
@@ -122,26 +123,10 @@ function mapInsights(rows: QualityRow[]): string[] {
   if (!pts.some((r) => r.applications >= MIN_N)) out.push(`Henüz hiçbir reklam ${MIN_N} başvuruya ulaşmadığı için bölgelere güvenmeyin. Balonlar yalnız yön gösteriyor.`);
   for (const r of pts) {
     const c = cpl(r) as number;
-    const cr = costRange(r.spend || 0, r.applications);
-    const kal = differsFrom(r.qualified, r.applications, refRate);
-    const maliyetFark = cr ? (refCost < cr.lo ? "pahalı" : refCost > cr.hi ? "ucuz" : "fark güvenilir değil") : "fark güvenilir değil";
-    const kaliteFark = kal === "higher" ? "iyi" : kal === "lower" ? "zayıf" : "fark güvenilir değil";
-    const cheapSure = maliyetFark === "ucuz";
-    const expSure = maliyetFark === "pahalı";
-    const goodSure = kaliteFark === "iyi";
-    const badSure = kaliteFark === "zayıf";
-    const maliyetCumle = `Başvuru başı ${tl(c)}${cr ? ` (olası aralık ${tl(cr.lo)}–${tl(cr.hi)})` : ""}: ortalamaya göre ${maliyetFark === "fark güvenilir değil" ? "belirgin bir fark yok" : maliyetFark === "ucuz" ? "belirgin şekilde ucuz" : "belirgin şekilde pahalı"}.`;
-    const kaliteCumle = `${r.applications} başvurudan ${r.qualified}'i kaliteli (${pc(r.qualified, r.applications)}; ${ciTxt(r.qualified, r.applications)}): ortalamaya göre ${kaliteFark === "fark güvenilir değil" ? "belirgin bir fark yok" : kaliteFark === "iyi" ? "güvenilir şekilde daha iyi" : "güvenilir şekilde daha zayıf"}.`;
-    let ne: string;
-    if (!goodSure && !badSure && !cheapSure && !expSure) ne = "Ne iyi ne kötü diyebilecek kadar veri yok. Şimdi karar vermek yerine daha fazla başvuru birikmesini bekleyin.";
-    else if (goodSure && cheapSure) ne = "Hem ucuz hem kaliteli, ikisi de güvenilir. Bütçeyi kademeli artırıp kalitenin korunup korunmadığına bakın.";
-    else if (goodSure && expSure) ne = "Kaliteli ama pahalı. Hemen kapatmayın; metin ya da kitleyi sıkılaştırıp maliyeti düşürmeyi deneyin.";
-    else if (badSure && expSure) ne = "Hem pahalı hem zayıf, ikisi de güvenilir. Kapatmayı ya da baştan kurmayı değerlendirin.";
-    else if (badSure) ne = "Kalite ortalamadan güvenilir şekilde düşük. Fiyat sorusu ve CRM aşamalarına bakıp neden kalitesiz geldiğini anlayın.";
-    else if (goodSure) ne = "Kalite güvenilir şekilde iyi, maliyet için ayrı bir hüküm yok. İzlemeye devam edin.";
-    else if (cheapSure) ne = "Ucuz ama kalitesi için kesin bir şey diyemiyoruz. Ucuz başvuruya aldanmayın, kalite oturana kadar bekleyin.";
-    else ne = "Pahalı ama kalite için kesin bir şey diyemiyoruz. Veri biriksin, sonra karar verin.";
-    out.push(`${r.label} — ${maliyetCumle} ${kaliteCumle} ${ne}`);
+    const v = adVerdict(r, refCost, refRate);
+    const maliyetCumle = `Başvuru başı ${tl(c)}${v.costRange ? ` (olası aralık ${tl(v.costRange.lo)}–${tl(v.costRange.hi)})` : ""}: ortalamaya göre ${v.cost === "belirsiz" ? "belirgin bir fark yok" : v.cost === "ucuz" ? "belirgin şekilde ucuz" : "belirgin şekilde pahalı"}.`;
+    const kaliteCumle = `${r.applications} başvurudan ${r.qualified}'i kaliteli (${pc(r.qualified, r.applications)}; ${ciTxt(r.qualified, r.applications)}): ortalamaya göre ${v.qual === "belirsiz" ? "belirgin bir fark yok" : v.qual === "iyi" ? "güvenilir şekilde daha iyi" : "güvenilir şekilde daha zayıf"}.`;
+    out.push(`${r.label} — ${maliyetCumle} ${kaliteCumle} ${v.action}`);
   }
   const cheapestQ = [...pts].filter((r) => cpql(r) != null).sort((a, b) => (cpql(a) as number) - (cpql(b) as number))[0];
   if (cheapestQ) out.push(`Kaliteli bir kişiyi en ucuza getiren: ${cheapestQ.label}, kişi başı ${tl(cpql(cheapestQ))}${cheapestQ.applications < MIN_N ? " (az veri, kesin değil)" : ""}. Ortalama kaliteli kişi maliyeti ${tl(totQ ? totSpend / totQ : null)}.`);
@@ -237,147 +222,6 @@ function CrmMatrix({ rows }: { rows: QualityRow[] }) {
             <b className="text-[#0d204d]">{tl(total.q ? total.spend / total.q : null)}</b>
           </span>
         </div>
-      </div>
-    </div>
-  );
-}
-
-/* 2 · Maliyet – kalite haritası */
-export function CostQuality({ rows }: { rows: QualityRow[] }) {
-  const pts = rows.filter((r) => r.key !== "diger" && cpl(r) != null);
-  const totApps = rows.reduce((t, r) => t + r.applications, 0);
-  const totQ = rows.reduce((t, r) => t + r.qualified, 0);
-  const totSpend = rows.reduce((t, r) => t + (r.spend || 0), 0);
-  const refCost = totApps ? totSpend / totApps : 0;
-  const refRate = totApps ? totQ / totApps : 0;
-  if (pts.length < 2) return <p className="text-sm text-gray-400">Harita için en az 2 reklamda harcama ve başvuru gerekiyor.</p>;
-
-  const W = 920;
-  const H = 520;
-  const pl = 64;
-  const pr = 24;
-  const pt = 28;
-  const pb = 56;
-  const maxX = Math.max(...pts.map((r) => cpl(r) as number), refCost) * 1.2;
-  const maxY = Math.max(0.5, ...pts.map((r) => qrate(r) as number), refRate) * 1.2;
-  const x = (v: number) => pl + (v / maxX) * (W - pl - pr);
-  const y = (v: number) => pt + (1 - v / maxY) * (H - pt - pb);
-  const maxSpend = Math.max(...pts.map((r) => r.spend || 0), 1);
-  const quad = (r: QualityRow) => {
-    const cheap = (cpl(r) as number) <= refCost;
-    const good = (qrate(r) as number) >= refRate;
-    return cheap && good ? "Ölçekle" : !cheap && good ? "Kaliteyi izle" : cheap && !good ? "Hedefi düzelt" : "Kapatmayı değerlendir";
-  };
-  const tone: Record<string, string> = {
-    Ölçekle: "#16a34a",
-    "Kaliteyi izle": "#2f6fed",
-    "Hedefi düzelt": "#d97706",
-    "Kapatmayı değerlendir": "#dc2626",
-  };
-  const short = (s: string) => s.replace(/^Reklam Kreatifi\s*/i, "").replace(/\s+/g, " ");
-  const gx = [0, 0.25, 0.5, 0.75, 1];
-  const gy = [0, 0.25, 0.5, 0.75, 1];
-  const rx = x(refCost);
-  const ry = y(refRate);
-  return (
-    <div>
-      <Explain
-        title="Maliyet–Kalite Haritası"
-        lines={mapInsights(rows)}
-        formula={[
-          "Yatay eksen: başvuru maliyeti = reklamın harcaması ÷ başvuru sayısı. Sola doğru ucuz.",
-          "Dikey eksen: kaliteli oran = (Kazanıldı + Kapora + Düşünüyor) ÷ başvuru. Yukarı doğru kaliteli.",
-          `Kesikli çizgiler tüm reklamların ortalaması: başvuru başı ${tl(refCost)}, kaliteli oran %${Math.round(refRate * 100)}. Eşik uydurulmadı, ortalama referans alındı.`,
-          "Yorumlarda \"belirgin fark\" demek için kalite oranında Wilson %95 aralığının ortalamayı dışarıda bırakması, maliyette ise başvuru sayısının Poisson belirsizliği (±1,96·√n) ortalamayı dışarıda bırakması gerekir. Aksi halde \"fark güvenilir değil\" yazılır.",
-          "Bölgeler: sol-üst Ölçekle (ortalamadan ucuz ve kaliteli) · sağ-üst Kaliteyi izle · sol-alt Hedefi düzelt · sağ-alt Kapatmayı değerlendir.",
-          `Balon büyüklüğü harcama. Boş (kesikli) balon = ${MIN_N}'ten az başvuru, bölge işareti güvenilmez. Bölge adı yalnız işarettir, kapatma/ölçekleme kararı sizindir.`,
-        ]}
-      />
-      <div className="overflow-x-auto">
-        <svg viewBox={`0 0 ${W} ${H}`} className="h-auto w-full min-w-[640px] rounded-xl border border-[#e6e8ea] bg-white" role="img" aria-label="Maliyet ve kalite haritası">
-          {/* bölgeler */}
-          <rect x={pl} y={pt} width={rx - pl} height={ry - pt} fill="#16a34a" opacity="0.07" />
-          <rect x={rx} y={pt} width={W - pr - rx} height={ry - pt} fill="#2f6fed" opacity="0.06" />
-          <rect x={pl} y={ry} width={rx - pl} height={H - pb - ry} fill="#d97706" opacity="0.07" />
-          <rect x={rx} y={ry} width={W - pr - rx} height={H - pb - ry} fill="#dc2626" opacity="0.07" />
-          {/* ızgara */}
-          {gy.map((g) => (
-            <g key={`y${g}`}>
-              <line x1={pl} x2={W - pr} y1={y(g * maxY)} y2={y(g * maxY)} stroke="#e6e8ea" />
-              <text x={pl - 8} y={y(g * maxY) + 4} textAnchor="end" fontSize="12" fill="#6b7280">%{Math.round(g * maxY * 100)}</text>
-            </g>
-          ))}
-          {gx.map((g) => (
-            <g key={`x${g}`}>
-              <line x1={x(g * maxX)} x2={x(g * maxX)} y1={pt} y2={H - pb} stroke="#eef0f4" />
-              <text x={x(g * maxX)} y={H - pb + 18} textAnchor="middle" fontSize="12" fill="#6b7280">{Math.round(g * maxX).toLocaleString("tr-TR")} TL</text>
-            </g>
-          ))}
-          {/* ortalama çizgileri */}
-          <line x1={rx} x2={rx} y1={pt} y2={H - pb} stroke="#475569" strokeDasharray="6 5" strokeWidth="1.5" />
-          <line x1={pl} x2={W - pr} y1={ry} y2={ry} stroke="#475569" strokeDasharray="6 5" strokeWidth="1.5" />
-          <text x={rx + 6} y={pt + 12} fontSize="11" fill="#475569">ortalama {Math.round(refCost).toLocaleString("tr-TR")} TL</text>
-          <text x={W - pr - 4} y={ry - 6} textAnchor="end" fontSize="11" fill="#475569">ortalama %{Math.round(refRate * 100)}</text>
-          {/* bölge adları */}
-          <text x={pl + 10} y={pt + 22} fontSize="14" fontWeight="800" fill="#16a34a">Ölçekle</text>
-          <text x={W - pr - 10} y={pt + 22} textAnchor="end" fontSize="14" fontWeight="800" fill="#2f6fed">Kaliteyi izle</text>
-          <text x={pl + 10} y={H - pb - 12} fontSize="14" fontWeight="800" fill="#d97706">Hedefi düzelt</text>
-          <text x={W - pr - 10} y={H - pb - 12} textAnchor="end" fontSize="14" fontWeight="800" fill="#dc2626">Kapatmayı değerlendir</text>
-          {/* eksen başlıkları */}
-          <text x={(pl + W - pr) / 2} y={H - 10} textAnchor="middle" fontSize="12" fontWeight="700" fill="#0d204d">Başvuru maliyeti → pahalılaşır</text>
-          <text transform={`translate(16 ${(pt + H - pb) / 2}) rotate(-90)`} textAnchor="middle" fontSize="12" fontWeight="700" fill="#0d204d">Kaliteli lead oranı → kalite artar</text>
-          {/* balonlar */}
-          {pts.map((r, i) => {
-            const few = r.applications < MIN_N;
-            const c = tone[quad(r)];
-            const rad = 12 + Math.sqrt((r.spend || 0) / maxSpend) * 20;
-            const cx = x(cpl(r) as number);
-            const cy = y(qrate(r) as number);
-            return (
-              <g key={r.key}>
-                <circle cx={cx} cy={cy} r={rad} fill={few ? "#fff" : c} fillOpacity={few ? 1 : 0.85} stroke={c} strokeWidth="2.5" strokeDasharray={few ? "4 4" : undefined}>
-                  <title>{`${r.label} · ${r.applications} başvuru · kaliteli ${r.qualified} · başvuru başı ${tl(cpl(r))} · harcama ${tl(r.spend)}`}</title>
-                </circle>
-                <text x={cx} y={cy + 5} textAnchor="middle" fontSize="13" fontWeight="800" fill={few ? c : "#fff"}>{i + 1}</text>
-                <text x={cx} y={cy + rad + 14} textAnchor="middle" fontSize="11" fontWeight="600" fill="#334155">{short(r.label).slice(0, 22)}</text>
-              </g>
-            );
-          })}
-        </svg>
-      </div>
-      <div className="mt-4 overflow-x-auto">
-        <table className="w-full min-w-[720px] border-separate border-spacing-0 text-left text-xs">
-          <thead>
-            <tr className="text-gray-400">
-              <th className="border-b border-[#e6e8ea] pb-2 pr-2 font-semibold">#</th>
-              <th className="border-b border-[#e6e8ea] pb-2 pr-3 font-semibold">Reklam</th>
-              <th className="border-b border-[#e6e8ea] px-2 pb-2 text-right font-semibold">Harcama</th>
-              <th className="border-b border-[#e6e8ea] px-2 pb-2 text-right font-semibold">Başvuru</th>
-              <th className="border-b border-[#e6e8ea] px-2 pb-2 text-right font-semibold">Başvuru başı</th>
-              <th className="border-b border-[#e6e8ea] px-2 pb-2 text-right font-semibold">Kaliteli</th>
-              <th className="border-b border-[#e6e8ea] px-2 pb-2 text-right font-semibold">Kaliteli lead maliyeti</th>
-              <th className="border-b border-[#e6e8ea] pb-2 pl-3 font-semibold">Bölge</th>
-            </tr>
-          </thead>
-          <tbody>
-            {pts.map((r, i) => (
-              <tr key={r.key}>
-                <td className="border-b border-[#f0f2f5] py-2.5 pr-2">
-                  <span className="flex h-5 w-5 items-center justify-center rounded-full text-[11px] font-bold text-white" style={{ background: tone[quad(r)] }}>{i + 1}</span>
-                </td>
-                <td className="max-w-[240px] break-words border-b border-[#f0f2f5] py-2.5 pr-3 font-semibold">{r.label}</td>
-                <td className="whitespace-nowrap border-b border-[#f0f2f5] px-2 py-2.5 text-right tabular-nums">{tl(r.spend)}</td>
-                <td className="border-b border-[#f0f2f5] px-2 py-2.5 text-right tabular-nums">{r.applications}</td>
-                <td className="whitespace-nowrap border-b border-[#f0f2f5] px-2 py-2.5 text-right tabular-nums">{tl(cpl(r))}</td>
-                <td className="whitespace-nowrap border-b border-[#f0f2f5] px-2 py-2.5 text-right tabular-nums">{r.qualified} ({pc(r.qualified, r.applications)})</td>
-                <td className="whitespace-nowrap border-b border-[#f0f2f5] px-2 py-2.5 text-right tabular-nums">{tl(cpql(r))}</td>
-                <td className="border-b border-[#f0f2f5] py-2.5 pl-3 font-semibold" style={{ color: tone[quad(r)] }}>
-                  {r.applications < MIN_N ? <span className="text-gray-400">az veri</span> : quad(r)}
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
       </div>
     </div>
   );
@@ -501,7 +345,7 @@ export function LeadQualityMatrix({ data }: { data: LeadQuality }) {
       </div>
       <div className="mt-5">
         {tab === "crm" && <CrmMatrix rows={data.rows} />}
-        {tab === "map" && <CostQuality rows={data.rows} />}
+        {tab === "map" && <CostQualityMap rows={data.rows} insights={mapInsights(data.rows)} />}
         {tab === "ans" && <Answers q={data} />}
         {tab === "fat" && <FatigueTab q={data} />}
         {tab === "att" && <AttendanceTab q={data} />}

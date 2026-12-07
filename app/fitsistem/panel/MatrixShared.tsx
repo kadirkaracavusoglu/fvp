@@ -1,4 +1,6 @@
 import type { ReactNode } from "react";
+import type { QualityRow } from "@/lib/vsl-panel";
+import { costRange, differsFrom, wilson } from "@/lib/panel-stats";
 
 export const MIN_N = 5; // bu sayının altında yorum yapılmaz (az veri)
 export const tl = (v: number | null) => (v == null ? "—" : `${Math.round(v).toLocaleString("tr-TR")} TL`);
@@ -36,4 +38,42 @@ export function Explain({ title, lines, formula, caveat }: { title: string; line
       </details>
     </div>
   );
+}
+
+export type Verdict = {
+  costRange: { lo: number; hi: number } | null;
+  qualCI: { p: number; lo: number; hi: number } | null;
+  cost: "ucuz" | "pahalı" | "belirsiz";
+  qual: "iyi" | "zayıf" | "belirsiz";
+  zone: "Ölçekle" | "Kaliteyi izle" | "Hedefi düzelt" | "Kapatmayı değerlendir";
+  /** Bölgeye güvenilir mi? En az bir eksende ortalamadan ayrışma + yeterli örnek */
+  reliable: boolean;
+  few: boolean;
+  action: string;
+};
+
+/** Tek bir reklamın maliyet–kalite hükmü. Tüm sekmelerde aynı mantık kullanılsın diye tek yerde. */
+export function adVerdict(r: QualityRow, refCost: number, refRate: number): Verdict {
+  const c = r.spend && r.applications ? r.spend / r.applications : 0;
+  const q = r.applications ? r.qualified / r.applications : 0;
+  const cr = costRange(r.spend || 0, r.applications);
+  const ci = wilson(r.qualified, r.applications);
+  const kal = differsFrom(r.qualified, r.applications, refRate);
+  const cost = cr ? (refCost < cr.lo ? "pahalı" : refCost > cr.hi ? "ucuz" : "belirsiz") : "belirsiz";
+  const qual = kal === "higher" ? "iyi" : kal === "lower" ? "zayıf" : "belirsiz";
+  const cheap = c <= refCost;
+  const good = q >= refRate;
+  const zone = cheap && good ? "Ölçekle" : !cheap && good ? "Kaliteyi izle" : cheap && !good ? "Hedefi düzelt" : "Kapatmayı değerlendir";
+  const few = r.applications < MIN_N;
+  const reliable = !few && (cost !== "belirsiz" || qual !== "belirsiz");
+  let action: string;
+  if (cost === "belirsiz" && qual === "belirsiz") action = "Ne iyi ne kötü diyebilecek kadar veri yok. Daha fazla başvuru birikmesini bekleyin; şimdi karar vermeyin.";
+  else if (qual === "iyi" && cost === "ucuz") action = "Hem ucuz hem kaliteli, ikisi de güvenilir. Bütçeyi kademeli artırıp kalitenin korunup korunmadığına bakın.";
+  else if (qual === "iyi" && cost === "pahalı") action = "Kaliteli ama pahalı. Hemen kapatmayın; metin ya da kitleyi sıkılaştırıp maliyeti düşürmeyi deneyin.";
+  else if (qual === "zayıf" && cost === "pahalı") action = "Hem pahalı hem zayıf, ikisi de güvenilir. Kapatmayı ya da baştan kurmayı değerlendirin.";
+  else if (qual === "zayıf") action = "Kalite ortalamadan güvenilir şekilde düşük. Fiyat sorusu ve CRM aşamalarına bakıp neden kalitesiz geldiğini anlayın.";
+  else if (qual === "iyi") action = "Kalite güvenilir şekilde iyi; maliyet için ayrı bir hüküm yok. İzlemeye devam edin.";
+  else if (cost === "ucuz") action = "Ucuz ama kalitesi için kesin bir şey diyemiyoruz. Ucuz başvuruya aldanmayın, kalite oturana kadar bekleyin.";
+  else action = "Pahalı ama kalite için kesin bir şey diyemiyoruz. Veri biriksin, sonra karar verin.";
+  return { costRange: cr, qualCI: ci, cost, qual, zone, reliable, few, action };
 }
