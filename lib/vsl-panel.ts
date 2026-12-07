@@ -817,7 +817,7 @@ const CHANNEL_LABELS: Record<string, string> = {
   email: "E-posta",
   instagram: "Instagram organik (bio)",
   organik: "Organik / direkt",
-  dm: "DM Funnel",
+  dm: "DM Funnel (Meta trafik reklamından)",
 };
 
 function bump(
@@ -1769,6 +1769,6 @@ export const PANEL_RANGES: { key: PanelRange; label: string }[] = [
 ];
 
 /** Panel verisi 60 sn önbellekte tutulur (aralık + funnel + özel tarih anahtarın parçası). */
-export const getVslPanelDataCached = unstable_cache(getVslPanelData, ["vsl-panel-v9"], {
+export const getVslPanelDataCached = unstable_cache(getVslPanelData, ["vsl-panel-v10"], {
   revalidate: 60,
 });

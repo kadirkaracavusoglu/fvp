@@ -510,7 +510,7 @@ export function PanelView({
                 <section className="mt-4 rounded-xl border border-[#e6e8ea] bg-white p-5">
                   <h2 className="text-sm font-bold uppercase tracking-wide">Kanal Kırılımı</h2>
                   <p className="mt-1 text-xs text-gray-400">
-                    Harcama kanallara bölünmez; toplam harcama aşağıda bütün olarak gösterilir. DM Funnel: DM'den gelen kişiler.
+                    Harcama kanallara bölünmez; toplam harcama aşağıda bütün olarak gösterilir. DM Funnel kişileri Meta trafik reklamından DM'e geldiği için Meta toplamı ikisini birlikte gösterir (toplam satırına iki kez eklenmez).
                   </p>
                   <div className="mt-4 overflow-x-auto">
                     <table className="w-full min-w-[820px] text-left text-sm">
@@ -541,6 +541,27 @@ export function PanelView({
                             <td className={td}>{ch.revenue > 0 ? money(ch.revenue) : "—"}</td>
                           </tr>
                         ))}
+                        {(() => {
+                          const m = rows.filter((c) => c.key === "meta" || c.key === "dm");
+                          if (m.length < 2) return null;
+                          const a = (f: (c: (typeof rows)[number]) => number) => m.reduce((t, c) => t + f(c), 0);
+                          const v = a((c) => c.visits);
+                          const ap = a((c) => c.applications);
+                          const rv = a((c) => c.revenue);
+                          return (
+                            <tr className="border-t border-[#e6e8ea] italic text-gray-600">
+                              <td className="py-3">↳ Meta toplamı (reklam + DM)</td>
+                              <td className={td}>{dash(v)}</td>
+                              {!mentorluk && <td className={td}>{dash(a((c) => c.optins))}</td>}
+                              <td className={td}>{dash(ap)}</td>
+                              <td className={td}>{v ? `${((ap / v) * 100).toFixed(1)}%` : "—"}</td>
+                              <td className={td}>{dash(a((c) => c.calendarViews))}</td>
+                              <td className={td}>{dash(a((c) => c.booked))}</td>
+                              <td className={td}>{dash(a((c) => c.sales))}</td>
+                              <td className={td}>{rv > 0 ? money(rv) : "—"}</td>
+                            </tr>
+                          );
+                        })()}
                         <tr className="border-t-2 border-[#0d204d] font-bold">
                           <td className="py-3">Toplam</td>
                           <td className={td}>{dash(tot.visits)}</td>
