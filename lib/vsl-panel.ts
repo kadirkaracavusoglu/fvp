@@ -2,7 +2,7 @@ import { unstable_cache } from "next/cache";
 import { supabaseAdmin } from "@/lib/supabase";
 import { BASVURU_SORULARI, MENTORLUK_SORULARI } from "@/lib/funnel";
 import { getMetaSpend } from "@/lib/meta-insights";
-import { getPanelOpportunities, type PanelOpp } from "@/lib/ghl-pipeline-sync";
+import { getPanelOpportunities, getFirstContactTimes, type PanelOpp } from "@/lib/ghl-pipeline-sync";
 import {
   getGhlBookings,
   getGhlContactIdentity,
@@ -70,6 +70,8 @@ export type QualityPerson = {
   stage: string;
   /** Başvurudan randevu alana kadar geçen süre (dk); randevu yoksa null */
   toBookingMin: number | null;
+  /** Başvurudan ilk temasa kadar geçen süre (dk); GHL "İlk Temas Saati" alanı boşsa null */
+  firstContactMin: number | null;
   /** geldi | gelmedi | bekliyor | isaretsiz | iptal | yok */
   appt: string;
   lostReason: string | null;
@@ -962,6 +964,7 @@ async function buildLeadQuality(opts: {
 
   const people: QualityPerson[] = [];
   const apptByContact = new Map<string, GhlBooking>();
+  const firstContact = await getFirstContactTimes((opps || []).map((o) => o.contactId));
   for (const a of opts.appts) if (a.contactId && a.status !== "cancelled" && !apptByContact.has(a.contactId)) apptByContact.set(a.contactId, a);
   const cancelledByContact = new Set(opts.appts.filter((a) => a.status === "cancelled").map((a) => a.contactId));
   const nowMs = Date.now();
@@ -991,6 +994,7 @@ async function buildLeadQuality(opts: {
       group: g,
       stage: opp?.stage || "CRM'de yok",
       toBookingMin: toBooking,
+      firstContactMin: (() => { const t = opp?.contactId ? firstContact.get(opp.contactId) : undefined; return t != null && Number.isFinite(createdMs) && t >= createdMs ? Math.round((t - createdMs) / 60000) : null; })(),
       appt,
       lostReason: opp?.lostReason || null,
       lost: opp?.status === "lost" || opp?.stage === "Kaybedildi" || opp?.stage === "İlgisiz",
@@ -2167,6 +2171,6 @@ export const PANEL_RANGES: { key: PanelRange; label: string }[] = [
 ];
 
 /** Panel verisi 60 sn önbellekte tutulur (aralık + funnel + özel tarih anahtarın parçası). */
-export const getVslPanelDataCached = unstable_cache(getVslPanelData, ["vsl-panel-v26"], {
+export const getVslPanelDataCached = unstable_cache(getVslPanelData, ["vsl-panel-v27"], {
   revalidate: 60,
 });

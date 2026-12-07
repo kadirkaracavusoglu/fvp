@@ -251,12 +251,46 @@ export function SpeedTab({ q }: { q: LeadQuality }) {
   const med = median(booked.map((p) => p.toBookingMin as number));
   const kaliteli = (p: QualityPerson) => p.group === "won" || p.group === "hot";
   const bucketOf = (m: number) => BUCKETS.find((b) => m <= b.max)!;
+  const fc = ppl.filter((p) => p.firstContactMin != null);
+  const fcMed = median(fc.map((p) => p.firstContactMin as number));
+  const FC_B = [
+    { key: "f1", label: "15 dk içinde", max: 15 },
+    { key: "f2", label: "15 dk – 1 saat", max: 60 },
+    { key: "f3", label: "1–6 saat", max: 360 },
+    { key: "f4", label: "6–24 saat", max: 1440 },
+    { key: "f5", label: "24 saatten fazla", max: Infinity },
+  ];
+  const fcRows = FC_B.map((b, i) => {
+    const lo = i ? FC_B[i - 1].max : -1;
+    const list = fc.filter((p) => (p.firstContactMin as number) > lo && (p.firstContactMin as number) <= b.max);
+    const booked = list.filter((p) => p.appt !== "yok").length;
+    const geldi = list.filter((p) => p.appt === "geldi").length;
+    const sonuc = list.filter((p) => p.appt === "geldi" || p.appt === "gelmedi").length;
+    return { b, n: list.length, booked, geldi, sonuc, w: wilson(booked, list.length) };
+  }).filter((x) => x.n);
   const lines: string[] = [];
+  if (!fc.length) lines.push(`Gerçek ilk temas süresi için GHL'deki "İlk Temas Saati" alanı henüz hiçbir kişide dolu değil. Alan hazır: bir kişiye ilk ulaştığınızda \`ilk-temas\` etiketini atın, workflow saati yazsın; bu bölüm kendiliğinden dolacak.`);
+  else {
+    lines.push(`Gerçek ilk temas: ${fc.length} kişiye ilk ulaşma saati kayıtlı. Başvurudan ilk temasa medyan süre ${fmtMin(fcMed)}.`);
+    if (fc.length < MIN_N) lines.push(`Kayıtlı kişi sayısı ${MIN_N}'ten az; hız ile randevu alma arasındaki ilişki için yorum yapmıyorum.`);
+    else {
+      const hizli = fc.filter((p) => (p.firstContactMin as number) <= 60);
+      const yavas = fc.filter((p) => (p.firstContactMin as number) > 60);
+      if (hizli.length >= 2 && yavas.length >= 2) {
+        const bh = hizli.filter((p) => p.appt !== "yok").length;
+        const by2 = yavas.filter((p) => p.appt !== "yok").length;
+        const wh = wilson(bh, hizli.length)!;
+        const wy = wilson(by2, yavas.length)!;
+        const ayrik = wh.lo > wy.hi || wy.lo > wh.hi;
+        lines.push(`İlk saatte aranan ${hizli.length} kişiden ${bh}'i (${pctTxt(wh.p)}) randevu aldı; daha geç aranan ${yavas.length} kişiden ${by2}'i (${pctTxt(wy.p)}). ${ayrik ? "Aralıklar ayrışıyor, fark güvenilir." : "Aralıklar birbirine karışıyor, fark güvenilir değil (tesadüf olabilir)."}`);
+      }
+    }
+  }
   lines.push(
-    `Bu ekran hızı, kişinin başvurduktan sonra ne kadar çabuk randevu aldığından ölçer. Sizin ilk aramanızın ne kadar çabuk olduğunu ölçemiyoruz: aramalar ve WhatsApp GHL'de kayıtlı değil (aşağıdaki nota bakın). ${booked.length} kişi randevu almış; başvurudan randevuya medyan süre ${fmtMin(med)}.`,
+    `Randevu alma hızı (kişinin başvurduktan sonra ne kadar çabuk randevu aldığı): ${booked.length} kişi randevu almış; medyan süre ${fmtMin(med)}. Bu sizin aramanızın hızı değildir, kişinin kendi hızıdır.`,
   );
   if (booked.length >= 3 && booked.every((p) => (p.toBookingMin as number) <= 60)) {
-    lines.push(`Önemli: randevu alan herkes başvurudan sonraki ilk saat içinde randevu almış. Başvuru formu kişiyi doğrudan takvime yönlendirdiği için bu hız ölçüsü reklamları ya da kişileri ayırt etmiyor; hız dilimi tablosu şimdilik tek satırdan ibaret. Asıl anlamlı hız, sizin ilk temasınızdır (aşağıdaki nota bakın).`);
+    lines.push(`Önemli: randevu alan herkes başvurudan sonraki ilk saat içinde randevu almış. Başvuru formu kişiyi doğrudan takvime yönlendirdiği için bu hız ölçüsü reklamları ya da kişileri ayırt etmiyor; hız dilimi tablosu şimdilik tek satırdan ibaret. Asıl anlamlı hız, sizin ilk temasınızdır (yukarıdaki "Gerçek ilk temas" satırları).`);
   }
   // hız dilimi × sonuç
   const bRows = BUCKETS.map((b) => {
@@ -300,7 +334,7 @@ export function SpeedTab({ q }: { q: LeadQuality }) {
         title="Hızlı Geri Dönüş Matrisi"
         lines={lines}
         caveat={
-          <>
+          fc.length ? undefined : <>
             <b>Ölçemediğimiz kısım:</b> GHL&apos;de yalnız otomatik e-postalar ve sistem kayıtları var; sizin yaptığınız aramalar ve WhatsApp mesajları kayıtlı değil. Bu yüzden &quot;başvurudan ilk aramaya kadar geçen süre&quot; hesaplanamıyor ve tahmin etmiyorum. Bunu ölçmek için GHL&apos;de bir kişiye ilk ulaştığınızda fırsatı &quot;İlk temas yapıldı&quot; gibi bir aşamaya (ya da etikete) almanız yeterli; panel o zaman saatini okuyup gerçek geri dönüş süresini hesaplar.
           </>
         }
@@ -312,6 +346,33 @@ export function SpeedTab({ q }: { q: LeadQuality }) {
           "Başvuru saati dilimi: gece, sabah, öğleden sonra, akşam. Randevu oranı = o saatte başvuranlardan randevu alan ÷ o saatte başvuran.",
         ]}
       />
+      {fcRows.length > 0 && (
+        <div className="mt-2 overflow-x-auto">
+          <h4 className="mb-2 text-xs font-bold uppercase tracking-wide text-gray-500">Gerçek ilk temas hızı × randevu</h4>
+          <table className="w-full min-w-[460px] border-separate border-spacing-0 text-left text-xs">
+            <thead>
+              <tr>
+                <th className="border-b border-[#e6e8ea] pb-2 pr-2 font-semibold text-gray-400">İlk temas</th>
+                <th className={th}>Kişi</th>
+                <th className={th}>Randevu aldı</th>
+                <th className={th}>Oran (aralık)</th>
+                <th className={th}>Geldi</th>
+              </tr>
+            </thead>
+            <tbody>
+              {fcRows.map((x) => (
+                <tr key={x.b.key}>
+                  <td className="border-b border-[#f0f2f5] py-2.5 pr-2 font-semibold">{x.b.label}</td>
+                  <td className={td}>{x.n}</td>
+                  <td className={td}>{x.booked || "—"}</td>
+                  <td className={td}>{pc(x.booked, x.n)}{x.w && x.n >= MIN_N ? <span className="ml-1 text-[10px] text-gray-400">({pctTxt(x.w.lo)}–{pctTxt(x.w.hi)})</span> : <span className="ml-1 text-[10px] text-amber-600">az veri</span>}</td>
+                  <td className={td}>{x.sonuc ? `${x.geldi}/${x.sonuc}` : "—"}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
       <div className="mt-2 grid gap-5 lg:grid-cols-2">
         <div className="overflow-x-auto">
           <h4 className="mb-2 text-xs font-bold uppercase tracking-wide text-gray-500">Randevu alma hızı × sonuç</h4>

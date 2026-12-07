@@ -305,3 +305,26 @@ async function lostReasonNames(): Promise<Map<string, string>> {
     return new Map();
   }
 }
+
+const FIRST_CONTACT_FIELD_ID = "Osc9J208LuyDR2TTcrNQ";
+/** GHL'de "İlk Temas Saati" özel alanı dolu olan kişilerin zamanı (ms). Alan boşsa listeye girmez. */
+export async function getFirstContactTimes(contactIds: string[]): Promise<Map<string, number>> {
+  const out = new Map<string, number>();
+  if (!LOCATION_KEY) return out;
+  const ids = [...new Set(contactIds.filter(Boolean))].slice(0, 200);
+  await Promise.all(
+    ids.map(async (id) => {
+      try {
+        const res = await fetch(`${GHL_BASE}/contacts/${id}`, { headers: headers(), cache: "no-store" });
+        if (!res.ok) return;
+        const data = (await res.json()) as { contact?: { customFields?: { id: string; value?: unknown }[] } };
+        const f = data.contact?.customFields?.find((x) => x.id === FIRST_CONTACT_FIELD_ID);
+        const v = typeof f?.value === "string" ? f.value.trim() : "";
+        if (!v) return;
+        const ms = /^\d{10,13}$/.test(v) ? (v.length === 10 ? Number(v) * 1000 : Number(v)) : new Date(v).getTime();
+        if (Number.isFinite(ms)) out.set(id, ms);
+      } catch {}
+    }),
+  );
+  return out;
+}
