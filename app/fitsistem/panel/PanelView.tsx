@@ -385,10 +385,11 @@ export function PanelView({
                   İlk dokunuştaki reklam adı (utm_content). Yüzdeler o kreatifin ziyaretine göre.
                 </p>
                 <div className="mt-4 overflow-x-auto">
-                  <table className="w-full min-w-[980px] text-left text-sm">
+                  <table className="w-full min-w-[1180px] text-left text-sm">
                     <thead className="text-xs uppercase tracking-wide text-gray-400">
                       <tr>
                         <th className="pb-2">Kreatif</th>
+                        <th className="pb-2 text-right">Harcama</th>
                         <th className="pb-2 text-right">Ziyaret</th>
                         <th className="pb-2 text-right">15 sn+</th>
                         <th className="pb-2 text-right">Sona indi</th>
@@ -396,7 +397,9 @@ export function PanelView({
                         <th className="pb-2 text-right">Forma girdi</th>
                         <th className="pb-2 text-right">Başvuru</th>
                         <th className="pb-2 text-right">Ziyaret → başvuru</th>
+                        <th className="pb-2 text-right">Başvuru maliyeti</th>
                         <th className="pb-2 text-right">Randevu</th>
+                        <th className="pb-2 text-right">Randevu maliyeti</th>
                         <th className="pb-2 text-right">Satış</th>
                         <th className="pb-2 text-right">Ciro</th>
                       </tr>
@@ -408,6 +411,7 @@ export function PanelView({
                         return (
                           <tr key={c.key} className="border-t border-[#e6e8ea]">
                             <td className="py-3 font-semibold">{c.label}</td>
+                            <td className="py-3 text-right tabular-nums">{c.spend ? money(c.spend) : "—"}</td>
                             <td className="py-3 text-right tabular-nums">{c.visits}</td>
                             <td className="py-3 text-right tabular-nums">{c.stay15}<span className="text-gray-400">{oran(c.stay15)}</span></td>
                             <td className="py-3 text-right tabular-nums">{c.scrollEnd}<span className="text-gray-400">{oran(c.scrollEnd)}</span></td>
@@ -417,7 +421,9 @@ export function PanelView({
                             <td className="py-3 text-right tabular-nums">
                               {c.visits ? `${((c.applications / c.visits) * 100).toFixed(1)}%` : "—"}
                             </td>
+                            <td className="py-3 text-right tabular-nums">{c.spend && c.applications ? money(c.spend / c.applications) : "—"}</td>
                             <td className="py-3 text-right tabular-nums">{c.booked}</td>
+                            <td className="py-3 text-right tabular-nums">{c.spend && c.booked ? money(c.spend / c.booked) : "—"}</td>
                             <td className="py-3 text-right tabular-nums">{c.sales}</td>
                             <td className="py-3 text-right tabular-nums">
                               {c.revenue > 0 ? money(c.revenue) : "—"}
