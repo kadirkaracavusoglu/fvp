@@ -65,6 +65,7 @@ export type ChannelRow = {
    *  hangi kanalın kazandırdığı görünmüyordu. */
   sales: number;
   revenue: number;
+  profileVisits: number;
   /** Harcama kanal bazında ölçülmüyor; tamamı ücretli kanala yazılır (Mert panelindeki kural). */
   spend: number;
   roas: number | null;
@@ -844,6 +845,7 @@ function bosSatir(map: Map<string, ChannelRow>, key: string): ChannelRow {
       booked: 0,
       sales: 0,
       revenue: 0,
+      profileVisits: 0,
       spend: 0,
       roas: null,
     }
@@ -1511,16 +1513,7 @@ export async function getVslPanelData(
     for (const row of saleRows) bumpPara(channelMap, channelKey(row.attribution), eventRevenue(row));
     // Harcama kanal kırılımlı ölçülmüyor (Meta toplamı / manuel giriş) → tamamı
     // "meta" satırına yazılır; organik kanalın ROAS'ı bu yüzden boş kalır.
-    if (spend != null && spend > 0) {
-      const meta = bosSatir(channelMap, "meta");
-      meta.spend = spend - trafikSpend;
-      channelMap.set("meta", meta);
-      if (trafikSpend > 0) {
-        const dm = bosSatir(channelMap, "dm");
-        dm.spend = trafikSpend;
-        channelMap.set("dm", dm);
-      }
-    }
+    // Harcama kanala BAĞLANMAZ (Kadir 8 Ara): toplam harcama bütün olarak kpi.spend'te; kanal satırlarında harcama/ROAS yok.
     for (const row of channelMap.values()) {
       row.roas = row.spend > 0 && row.revenue > 0 ? Math.round((row.revenue / row.spend) * 100) / 100 : null;
     }
@@ -1584,11 +1577,12 @@ export async function getVslPanelData(
     }
 
     // Tek tük ziyaretli eski/yanlış etiketli kreatifler "Diğer" satırında toplanır.
-    const diger: CreativeRow = { key: "diger", label: "Diğer kreatifler (3'ten az ziyaret)", visits: 0, stay15: 0, scrollEnd: 0, cta: 0, formStart: 0, applications: 0, booked: 0, sales: 0, revenue: 0, spend: null, profileVisits: 0 };
+    const diger: CreativeRow = { key: "diger", label: "Diğer reklamlar (adı okunamayan / 3'ten az ziyaret)", visits: 0, stay15: 0, scrollEnd: 0, cta: 0, formStart: 0, applications: 0, booked: 0, sales: 0, revenue: 0, spend: null, profileVisits: 0 };
     const anaKreatifler: CreativeRow[] = [];
     for (const c of creativeMap.values()) {
+      if (c.key.startsWith("kanal:")) continue; // kanal satırları kreatif tablosunda yok (yalnız reklamlar)
       if (c.visits + c.formStart + c.applications + c.booked + c.sales === 0 && !(c.spend && c.spend > 0)) continue;
-      if (c.visits >= 3 || c.applications + c.booked + c.sales > 0 || (c.spend || 0) > 0) {
+      if (c.key !== "meta:?" && (c.visits >= 3 || c.applications + c.booked + c.sales > 0 || (c.spend || 0) > 0)) {
         anaKreatifler.push(c);
         continue;
       }
@@ -1596,7 +1590,7 @@ export async function getVslPanelData(
     }
     if (diger.visits + diger.formStart > 0) anaKreatifler.push(diger);
     const creatives = anaKreatifler
-      .sort((a, b) => Number(a.key === "diger") - Number(b.key === "diger") || b.applications - a.applications || b.formStart - a.formStart || b.visits - a.visits);
+      .sort((a, b) => Number(a.key === "diger") - Number(b.key === "diger") || (b.spend || 0) - (a.spend || 0) || b.applications - a.applications || b.visits - a.visits);
 
     const recentLeads = leads
       .filter(
@@ -1775,6 +1769,6 @@ export const PANEL_RANGES: { key: PanelRange; label: string }[] = [
 ];
 
 /** Panel verisi 60 sn önbellekte tutulur (aralık + funnel + özel tarih anahtarın parçası). */
-export const getVslPanelDataCached = unstable_cache(getVslPanelData, ["vsl-panel-v7"], {
+export const getVslPanelDataCached = unstable_cache(getVslPanelData, ["vsl-panel-v9"], {
   revalidate: 60,
 });
