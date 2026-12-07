@@ -4,7 +4,7 @@ import { useState } from "react";
 import type { LeadQuality, QualityRow, StageGroup } from "@/lib/vsl-panel";
 import { differsFrom, wilson, costRange, pctTxt } from "@/lib/panel-stats";
 import { Explain, MIN_N, tl, pc, kisi, adVerdict } from "./MatrixShared";
-import { FatigueTab, AttendanceTab, SpeedTab, LossTab } from "./MatrixExtra";
+import { FatigueTab, AttendanceTab, SpeedTab, LossTab, DemoTab } from "./MatrixExtra";
 import { CostQualityMap } from "./CostQualityMap";
 
 
@@ -318,6 +318,7 @@ const TABS = [
   { key: "att", label: "Randevuya Katılım", sub: "reklam × geldi/gelmedi" },
   { key: "spd", label: "Hızlı Geri Dönüş", sub: "hız × sonuç" },
   { key: "loss", label: "Kayıp Matrisi", sub: "neden kaybediyoruz" },
+  { key: "demo", label: "Demografi", sub: "yaş · alan · bölge" },
 ] as const;
 
 export function LeadQualityMatrix({ data }: { data: LeadQuality }) {
@@ -351,6 +352,7 @@ export function LeadQualityMatrix({ data }: { data: LeadQuality }) {
         {tab === "att" && <AttendanceTab q={data} />}
         {tab === "spd" && <SpeedTab q={data} />}
         {tab === "loss" && <LossTab q={data} />}
+        {tab === "demo" && <DemoTab q={data} />}
       </div>
     </section>
   );

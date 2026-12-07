@@ -93,7 +93,9 @@ export type LeadQuality = {
   demo: DemoData | null;
 };
 export type DemoCell = { label: string; spend: number; impressions: number; clicks: number; leads: number };
-export type DemoData = { asOf: string; period: string; age: DemoCell[]; gender: DemoCell[]; ageGender: DemoCell[] };
+export type DemoDim = "age" | "gender" | "placement" | "region";
+/** Meta kırılımı reklam seti düzeyinde. all = tüm setlerin toplamı. */
+export type DemoData = { period: string; all: Record<DemoDim, DemoCell[]>; sets: { name: string; dims: Record<DemoDim, DemoCell[]> }[] };
 
 export type CheckItem = { text: string; detail: string };
 export type PanelChecks = {
@@ -859,6 +861,29 @@ const STAGE_GROUP: Record<string, StageGroup> = {
 };
 
 /** Kreatif × Lead Kalite: CRM aşaması (Kadir'in kararları) + form cevapları, reklam bazında. */
+async function loadDemo(): Promise<DemoData | null> {
+  if (!supabaseAdmin) return null;
+  const { data } = await supabaseAdmin.from("ad_breakdown").select("date,campaign,dimension,value,spend,impressions,clicks,meta_leads").eq("funnel", "fitsistem-mentorluk").limit(5000);
+  if (!data?.length) return null;
+  const dims: DemoDim[] = ["age", "gender", "placement", "region"];
+  const empty = () => ({ age: [], gender: [], placement: [], region: [] }) as Record<DemoDim, DemoCell[]>;
+  const add = (list: DemoCell[], label: string, r: { spend: number; impressions: number; clicks: number; meta_leads: number }) => {
+    const c = list.find((x) => x.label === label) || (list[list.push({ label, spend: 0, impressions: 0, clicks: 0, leads: 0 }) - 1]);
+    c.spend += Number(r.spend) || 0; c.impressions += r.impressions || 0; c.clicks += r.clicks || 0; c.leads += r.meta_leads || 0;
+  };
+  const all = empty();
+  const bySet = new Map<string, Record<DemoDim, DemoCell[]>>();
+  for (const r of data as any[]) {
+    if (!dims.includes(r.dimension)) continue;
+    add(all[r.dimension as DemoDim], r.value, r);
+    const m = bySet.get(r.campaign) || empty();
+    bySet.set(r.campaign, m);
+    add(m[r.dimension as DemoDim], r.value, r);
+  }
+  const dates = [...new Set((data as any[]).map((r) => r.date))].sort();
+  return { period: `${dates[0]} sonrası`, all, sets: [...bySet].map(([name, d]) => ({ name, dims: d })).sort((a, b) => a.name.localeCompare(b.name, "tr", { numeric: true })) };
+}
+
 async function buildLeadQuality(opts: {
   leads: LeadRow[];
   creatives: CreativeRow[];
@@ -1008,7 +1033,7 @@ async function buildLeadQuality(opts: {
     ghlOk: Boolean(opps),
     people,
     fatigue: [...fat.values()].sort((a, b) => b.days.reduce((t, d) => t + d.spend, 0) - a.days.reduce((t, d) => t + d.spend, 0)),
-    demo: null,
+    demo: await loadDemo(),
     rows: qrows,
     questions: questions.map((qu) => ({
       key: qu.key,
@@ -2142,6 +2167,6 @@ export const PANEL_RANGES: { key: PanelRange; label: string }[] = [
 ];
 
 /** Panel verisi 60 sn önbellekte tutulur (aralık + funnel + özel tarih anahtarın parçası). */
-export const getVslPanelDataCached = unstable_cache(getVslPanelData, ["vsl-panel-v25"], {
+export const getVslPanelDataCached = unstable_cache(getVslPanelData, ["vsl-panel-v26"], {
   revalidate: 60,
 });

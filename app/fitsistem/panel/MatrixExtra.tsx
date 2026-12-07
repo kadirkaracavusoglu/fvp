@@ -1,7 +1,8 @@
 "use client";
 
-import type { FatigueAd, LeadQuality, QualityPerson, QualityRow } from "@/lib/vsl-panel";
-import { median, twoProportionP, wilson, pctTxt } from "@/lib/panel-stats";
+import { useState } from "react";
+import type { DemoCell, DemoDim, FatigueAd, LeadQuality, QualityPerson, QualityRow } from "@/lib/vsl-panel";
+import { median, twoProportionP, wilson, pctTxt, differsFrom, costRange } from "@/lib/panel-stats";
 import { Explain, MIN_N, tl, pc, kisi } from "./MatrixShared";
 
 const nameOf = (rows: QualityRow[], key: string) => rows.find((r) => r.key === key)?.label || key;
@@ -461,6 +462,122 @@ export function LossTab({ q }: { q: LeadQuality }) {
             })}
           </tbody>
         </table>
+      </div>
+    </div>
+  );
+}
+
+/* ───────── 5 · Demografi Matrisi ───────── */
+const DIMS: { key: DemoDim; label: string; hint: string }[] = [
+  { key: "age", label: "Yaş", hint: "yaş aralığı" },
+  { key: "gender", label: "Cinsiyet", hint: "cinsiyet" },
+  { key: "placement", label: "Reklam alanı", hint: "reklam alanı" },
+  { key: "region", label: "Bölge", hint: "il" },
+];
+const GENDER: Record<string, string> = { male: "Erkek", female: "Kadın", unknown: "Bilinmiyor" };
+const labelOf = (dim: DemoDim, v: string) => (dim === "gender" ? GENDER[v] || v : dim === "region" ? v.replace(/ Province$/, "") : v);
+
+export function DemoTab({ q }: { q: LeadQuality }) {
+  const demo = q.demo;
+  const [dim, setDim] = useState<DemoDim>("age");
+  const [setName, setSetName] = useState<string>("all");
+  if (!demo) return <p className="text-sm text-gray-400">Demografi verisi henüz yüklenmedi.</p>;
+  const cells: DemoCell[] = setName === "all" ? demo.all[dim] : demo.sets.find((x) => x.name === setName)?.dims[dim] || [];
+  const tot = cells.reduce((t, c) => ({ spend: t.spend + c.spend, impressions: t.impressions + c.impressions, clicks: t.clicks + c.clicks, leads: t.leads + c.leads }), { spend: 0, impressions: 0, clicks: 0, leads: 0 });
+  const refCtr = tot.impressions ? tot.clicks / tot.impressions : 0;
+  const refCpl = tot.leads ? tot.spend / tot.leads : null;
+  const hasLeads = tot.leads > 0;
+  const sorted = [...cells].sort((a, b) => b.spend - a.spend);
+  const shown = dim === "region" ? sorted.slice(0, 10) : sorted;
+  const hidden = sorted.length - shown.length;
+  const info = shown.map((c) => {
+    const ctrCi = wilson(c.clicks, c.impressions);
+    const ctrDiff = differsFrom(c.clicks, c.impressions, refCtr);
+    const cr = hasLeads ? costRange(c.spend, c.leads) : null;
+    const cheap = cr && refCpl != null ? (refCpl < cr.lo ? "pahalı" : refCpl > cr.hi ? "ucuz" : "belirsiz") : "belirsiz";
+    return { c, ctrCi, ctrDiff, cr, cheap };
+  });
+  const dl = DIMS.find((d) => d.key === dim)!;
+  const lines: string[] = [];
+  lines.push(
+    `Bu ekran, Meta'nın sunduğu ${dl.hint} kırılımını gösterir (${setName === "all" ? "tüm reklam setleri" : setName}, ${demo.period.replace(" sonrası", "")} ve sonrası). Önemli: Meta kırılımı yalnız reklam tarafını bilir (harcama, tık, Meta'nın saydığı başvuru). Hangi yaşın ya da şehrin satışa dönüştüğünü bilemeyiz, çünkü başvuran kişinin yaşı ya da şehri CRM'e bağlı değil. Bu yüzden buradaki hüküm "kime ucuza ulaşıyoruz ve kim tıklıyor" ile sınırlıdır; "kim satın alıyor" sorusuna cevap vermez.`,
+  );
+  if (!hasLeads) lines.push(`Bu kırılımda Meta başvuru sayısı vermiyor (özellikle bölge verisinde). O yüzden yalnız harcama ve tık oranına bakıyorum.`);
+  for (const { c, ctrDiff, cr, cheap } of info.slice(0, 8)) {
+    const l = labelOf(dim, c.label);
+    const parts: string[] = [`${tl(c.spend)} harcandı, ${c.impressions.toLocaleString("tr-TR")} gösterim`];
+    parts.push(`tık oranı ${pctTxt(c.impressions ? c.clicks / c.impressions : 0)} (${ctrDiff === "higher" ? "ortalamadan güvenilir şekilde yüksek" : ctrDiff === "lower" ? "ortalamadan güvenilir şekilde düşük" : "ortalamadan belirgin farklı değil"})`);
+    if (hasLeads) parts.push(c.leads < MIN_N ? `${c.leads} başvuru, maliyet için az veri` : `${c.leads} başvuru, başvuru başı ${tl(c.spend / c.leads)}${cr ? ` (aralık ${tl(cr.lo)}–${tl(cr.hi)})` : ""}${cheap === "belirsiz" ? ", ortalamadan belirgin farklı değil" : cheap === "ucuz" ? ", belirgin ucuz" : ", belirgin pahalı"}`);
+    lines.push(`${l} — ${parts.join("; ")}.`);
+  }
+  const pop = sorted.length ? sorted[0] : null;
+  if (pop && tot.spend) lines.push(`Harcamanın en büyük payı ${labelOf(dim, pop.label)}'a gidiyor (%${Math.round((pop.spend / tot.spend) * 100)}). Meta bütçeyi kendi dağıtır; burada bir seçim yapmıyoruz, yalnız dağılımı görüyoruz.`);
+  return (
+    <div>
+      <div className="flex flex-wrap items-center gap-3 text-xs">
+        <div className="flex flex-wrap gap-1.5">
+          {DIMS.map((d) => (
+            <button key={d.key} type="button" onClick={() => setDim(d.key)} className={`rounded-full border px-3 py-1 font-semibold ${dim === d.key ? "border-[#0d204d] bg-[#0d204d] text-white" : "border-[#e6e8ea] bg-white text-gray-500"}`}>
+              {d.label}
+            </button>
+          ))}
+        </div>
+        <select value={setName} onChange={(e) => setSetName(e.target.value)} className="rounded-lg border border-[#e6e8ea] bg-white px-2 py-1 text-xs font-semibold text-gray-600">
+          <option value="all">Tüm reklam setleri</option>
+          {demo.sets.map((x) => (
+            <option key={x.name} value={x.name}>{x.name}</option>
+          ))}
+        </select>
+      </div>
+      <div className="mt-3">
+        <Explain
+          title="Demografi Matrisi"
+          lines={lines}
+          caveat="Kırılım Meta'nın reklam seti düzeyinde; reklam (kreatif) düzeyinde değil, o yüzden diğer sekmelerdeki reklam adlarıyla bire bir eşleşmez. Toplam başvuru sayısı 20 civarı olduğu için yaş ve şehir bazında başvuru maliyeti çoğunlukla 'az veri'dir. Tık oranı çok daha çok gösterimle hesaplandığı için daha güvenilirdir."
+          formula={[
+            "Kaynak: Ads Manager kırılım dışa aktarımı (yaş, cinsiyet, platform ve reklam alanı, bölge), reklam seti düzeyinde. Harcama, gösterim, bağlantı tıklaması ve Meta başvuru (Sonuçlar) toplanır.",
+            "Tık oranı = bağlantı tıklaması ÷ gösterim; Wilson %95 aralığı ortalamayı dışarıda bırakıyorsa \"güvenilir fark\" denir.",
+            `Başvuru başı maliyet = harcama ÷ Meta başvuru; Poisson belirsizliği (±1,96·√n) ortalamayı dışarıda bırakıyorsa \"belirgin\" denir. ${MIN_N}'ten az başvuruda maliyet yorumu yapılmaz.`,
+            "Ortalama = seçili kırılımdaki tüm hücrelerin toplamı (havuzlanmış oran). Eşik uydurulmadı.",
+            "Bölge listesi harcamaya göre ilk 10 ile sınırlıdır.",
+          ]}
+        />
+      </div>
+      <div className="mt-2 overflow-x-auto">
+        <table className="w-full min-w-[640px] border-separate border-spacing-0 text-left text-xs">
+          <thead>
+            <tr>
+              <th className="border-b border-[#e6e8ea] pb-2 pr-3 font-semibold text-gray-400">{dl.label}</th>
+              <th className={th}>Harcama</th>
+              <th className={th}>Pay</th>
+              <th className={th}>Gösterim</th>
+              <th className={th}>Tık oranı</th>
+              <th className={th}>Başvuru</th>
+              <th className={th}>Başvuru başı</th>
+            </tr>
+          </thead>
+          <tbody>
+            {info.map(({ c, ctrCi, ctrDiff, cr }) => (
+              <tr key={c.label}>
+                <td className="border-b border-[#f0f2f5] py-2.5 pr-3 font-semibold">{labelOf(dim, c.label)}</td>
+                <td className={td}>{tl(c.spend)}</td>
+                <td className={td}>{pc(c.spend, tot.spend)}</td>
+                <td className={td}>{c.impressions.toLocaleString("tr-TR")}</td>
+                <td className={td}>
+                  <span className={ctrDiff === "higher" ? "font-bold text-green-700" : ctrDiff === "lower" ? "font-bold text-red-600" : ""}>{pctTxt(c.impressions ? c.clicks / c.impressions : 0)}</span>
+                  {ctrCi && <span className="ml-1 text-[10px] text-gray-400">({pctTxt(ctrCi.lo)}–{pctTxt(ctrCi.hi)})</span>}
+                </td>
+                <td className={td}>{hasLeads ? c.leads || "—" : "—"}</td>
+                <td className={td}>
+                  {hasLeads && c.leads ? tl(c.spend / c.leads) : "—"}
+                  {cr && c.leads >= MIN_N && <span className="ml-1 text-[10px] text-gray-400">({tl(cr.lo)}–{tl(cr.hi)})</span>}
+                  {hasLeads && c.leads > 0 && c.leads < MIN_N && <span className="ml-1 text-[10px] text-amber-600">az veri</span>}
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+        {hidden > 0 && <p className="mt-2 text-[11px] text-gray-400">+{hidden} küçük hücre gösterilmiyor.</p>}
       </div>
     </div>
   );
