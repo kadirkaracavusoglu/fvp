@@ -2172,6 +2172,6 @@ export const PANEL_RANGES: { key: PanelRange; label: string }[] = [
 ];
 
 /** Panel verisi 60 sn önbellekte tutulur (aralık + funnel + özel tarih anahtarın parçası). */
-export const getVslPanelDataCached = unstable_cache(getVslPanelData, ["vsl-panel-v31"], {
+export const getVslPanelDataCached = unstable_cache(getVslPanelData, ["vsl-panel-v32"], {
   revalidate: 60,
 });
