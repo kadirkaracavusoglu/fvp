@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { secretMatches } from "@/lib/security-input";
 import { supabaseAdmin } from "@/lib/supabase";
 import { rateLimit, clientIp } from "@/lib/spam";
 import { SITE } from "@/lib/site";
@@ -36,7 +37,7 @@ export async function POST(req: Request) {
     const url = new URL(req.url);
     const provided =
       req.headers.get("x-fvp-secret") || url.searchParams.get("secret") || "";
-    if (!expected || provided !== expected) {
+    if (!secretMatches(provided, expected)) {
       return NextResponse.json({ ok: false }, { status: 401 });
     }
 

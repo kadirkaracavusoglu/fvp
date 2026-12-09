@@ -58,7 +58,7 @@ export async function resolveFunnelPath(
 
   try {
     const filters: string[] = [];
-    if (cleanEmail) filters.push(`email.eq.${cleanEmail}`);
+    if (cleanEmail) filters.push(`email.eq."${cleanEmail.replace(/(["\\])/g, "\\$1")}"`);
     if (tail) filters.push(`phone.like.*${tail.split("").join("*")}*`);
 
     const { data, error } = await supabaseAdmin
@@ -109,7 +109,7 @@ export async function resolveBookingTouch(
   if (!cleanEmail && !tail) return none;
   try {
     const filters: string[] = [];
-    if (cleanEmail) filters.push(`email.eq.${cleanEmail}`);
+    if (cleanEmail) filters.push(`email.eq."${cleanEmail.replace(/(["\\])/g, "\\$1")}"`);
     if (tail) filters.push(`phone.like.*${tail.split("").join("*")}*`);
     const { data, error } = await supabaseAdmin
       .from("leads")
@@ -151,7 +151,7 @@ export async function resolveLeadAttribution(
   if (!cleanEmail && !tail) return null;
   try {
     const filters: string[] = [];
-    if (cleanEmail) filters.push(`email.eq.${cleanEmail}`);
+    if (cleanEmail) filters.push(`email.eq."${cleanEmail.replace(/(["\\])/g, "\\$1")}"`);
     if (tail) filters.push(`phone.like.*${tail.split("").join("*")}*`);
     const { data, error } = await supabaseAdmin
       .from("leads")

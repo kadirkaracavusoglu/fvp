@@ -1,3 +1,4 @@
+import { sanitizeAttribution } from "@/lib/security-input";
 import { createWatchToken, WATCH_COOKIE, watchCookieOptions } from "@/lib/watch-access";
 import { NextResponse } from "next/server";
 import { supabaseAdmin } from "@/lib/supabase";
@@ -11,7 +12,8 @@ import { SITE } from "@/lib/site";
 import { dogrulaCevaplar, formTipi, soruListesi } from "@/lib/basvuru-dogrula";
 
 function isValidEmail(email: string) {
-  return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email);
+  // Virgül, parantez, tırnak ve ters bölü reddedilir (PostgREST filtre enjeksiyonuna karşı ek savunma).
+  return email.length <= 254 && /^[^\s@,;()<>"\\]+@[^\s@,;()<>"\\]+\.[^\s@,;()<>"\\]+$/.test(email);
 }
 
 function cleanText(value: unknown, limit = 600) {
@@ -77,7 +79,7 @@ export async function POST(req: Request) {
       _lead_segment: score.segment,
       _lead_reasons: score.reasons,
     };
-    const attr = attribution && Object.keys(attribution).length ? attribution : null;
+    const attr = sanitizeAttribution(attribution) ?? undefined;
 
     let leadId: string | null = null;
     if (supabaseAdmin) {
@@ -124,6 +126,7 @@ export async function POST(req: Request) {
       webhook = await postGhlWebhook(
         FUNNEL.ghlWebhook,
         {
+          ...(attr || {}),
           ...enrichedAnswers,
           firstName: fn, lastName: ln, first_name: fn, last_name: ln, name: `${fn} ${ln}`.trim(),
           email: mail,
@@ -142,7 +145,6 @@ export async function POST(req: Request) {
           leadSegment: score.segment,
           leadReasons: score.reasons.join(", "),
           ...ghlAttr,
-          ...(attr || {}),
         },
       );
     }

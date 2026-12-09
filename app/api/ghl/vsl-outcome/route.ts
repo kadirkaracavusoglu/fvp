@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { secretMatches } from "@/lib/security-input";
 import { supabaseAdmin } from "@/lib/supabase";
 import { rateLimit, clientIp } from "@/lib/spam";
 import { resolveFunnelPath, resolveLeadAttribution } from "@/lib/funnel-attribution";
@@ -58,7 +59,7 @@ export async function POST(req: Request) {
     const expected = process.env.GHL_BOOKING_WEBHOOK_SECRET || "";
     const provided =
       req.headers.get("x-fvp-secret") || url.searchParams.get("secret") || "";
-    if (!expected || provided !== expected) {
+    if (!secretMatches(provided, expected)) {
       return NextResponse.json({ ok: false }, { status: 401 });
     }
 
