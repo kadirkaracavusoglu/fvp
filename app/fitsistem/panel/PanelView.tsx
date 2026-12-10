@@ -298,7 +298,11 @@ export function PanelView({
               <Kpi
                 label="YouTube bio tıklaması"
                 value={String(data.kpi.ytClicks)}
-                sub={`kadirkaracavusoglu.com/youtube · tekil ~${data.kpi.ytClicksUnique} · bot hariç`}
+                sub={
+                  data.kpi.ytByTarget.length > 1
+                    ? data.kpi.ytByTarget.map((t, i) => `${i === 0 ? "yeni" : "eski"} video (${t.code}): ${t.clicks}`).join(" · ") + ` · tekil ~${data.kpi.ytClicksUnique} · bot hariç`
+                    : `kadirkaracavusoglu.com/youtube · tekil ~${data.kpi.ytClicksUnique} · bot hariç`
+                }
               />
               <Kpi
                 label="Lead satış medyanı"
