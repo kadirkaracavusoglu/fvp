@@ -296,6 +296,11 @@ export function PanelView({
                 <Kpi label="Takipçi maliyeti" value={money(data.kpi.spend / data.kpi.igFollows)} sub="harcama ÷ takip" />
               )}
               <Kpi
+                label="YouTube bio tıklaması"
+                value={String(data.kpi.ytClicks)}
+                sub={`kadirkaracavusoglu.com/youtube · tekil ~${data.kpi.ytClicksUnique} · bot hariç`}
+              />
+              <Kpi
                 label="Lead satış medyanı"
                 value={durationMinutes(data.kpi.leadToSaleMinutes)}
                 sub={`CRM'e eklenen kişi ortalama bu sürede satın alıyor · ${data.kpi.leadToSaleMeasured} satış`}

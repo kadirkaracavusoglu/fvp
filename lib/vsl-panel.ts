@@ -243,6 +243,10 @@ export type VslPanelData = {
     profileVisits: number;
     igFollows: number;
     profileVisitCost: number | null;
+    /** kadirkaracavusoglu.com/youtube (IG bio) tıklamaları, bot hariç */
+    ytClicks: number;
+    /** Aynı tarayıcının aynı gün tekrar tıklamaları tek sayılır (UA + gün) */
+    ytClicksUnique: number;
   };
   /** Önceki EŞİT UZUNLUKTA dönem (16 Eyl 2026 — Mert panelinden taşındı):
    *  rakamın iyi mi kötü mü olduğu ancak kıyasla anlaşılır. Hesap hafif tutuldu
@@ -1361,6 +1365,8 @@ export async function getVslPanelData(
       profileVisits: 0,
       igFollows: 0,
       profileVisitCost: null,
+      ytClicks: 0,
+      ytClicksUnique: 0,
     },
     prev: null,
     funnel: [],
@@ -1522,6 +1528,22 @@ export async function getVslPanelData(
     const trafikProfil = adRowsAll.filter(trafikMi).reduce((t, a) => t + sayi(a.profile_visits), 0);
     const profileVisitsTotal = adRowsAll.reduce((t, a) => t + sayi(a.profile_visits), 0);
     const igFollowsTotal = adRowsAll.reduce((t, a) => t + sayi(a.ig_follows), 0);
+
+    // IG bio → YouTube yönlendirme tıklamaları (app/youtube/route.ts yazar).
+    let ytClicks = 0;
+    let ytClicksUnique = 0;
+    try {
+      const { data } = await supabaseAdmin
+        .from("events")
+        .select("ua,meta,created_at")
+        .eq("name", "yt_yonlendirme")
+        .gte("created_at", r.since)
+        .lt("created_at", r.until)
+        .limit(10000);
+      const gercek = (data || []).filter((e: any) => e?.meta?.bot !== true);
+      ytClicks = gercek.length;
+      ytClicksUnique = new Set(gercek.map((e: any) => `${e.ua || ""}|${String(e.created_at).slice(0, 10)}`)).size;
+    } catch {}
 
     // Önceki eşit dönem (hafif sorgu) — KPI oklarını besler.
     const prev = await prevPromise;
@@ -2133,6 +2155,8 @@ export async function getVslPanelData(
         formStartCost: cost(spend, formStart),
         profileVisits: profileVisitsTotal,
         igFollows: igFollowsTotal,
+        ytClicks,
+        ytClicksUnique,
         profileVisitCost: cost(trafikSpend > 0 ? trafikSpend : spend, trafikSpend > 0 ? trafikProfil : profileVisitsTotal),
       },
       prev,
@@ -2172,6 +2196,6 @@ export const PANEL_RANGES: { key: PanelRange; label: string }[] = [
 ];
 
 /** Panel verisi 60 sn önbellekte tutulur (aralık + funnel + özel tarih anahtarın parçası). */
-export const getVslPanelDataCached = unstable_cache(getVslPanelData, ["vsl-panel-v32"], {
+export const getVslPanelDataCached = unstable_cache(getVslPanelData, ["vsl-panel-v33"], {
   revalidate: 60,
 });
